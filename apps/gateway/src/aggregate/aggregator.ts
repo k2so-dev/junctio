@@ -16,6 +16,7 @@ import type { Logger } from "../log.ts";
 import { EMPTY_CATALOG, type UpstreamPool } from "../upstream/pool.ts";
 import { UpstreamError } from "../upstream/types.ts";
 import { composeInstructions } from "./instructions.ts";
+import { exposeMcpAppsInCallResult, exposeMcpAppsInTool } from "./mcp-apps-uri.ts";
 import {
   assertUniquePrefixes,
   assertUniqueToolNames,
@@ -158,8 +159,9 @@ export class Aggregator {
         }
         const mapped = this.applyOverride(tool, overrides.get(`${member.serverId} ${tool.name}`), exposed);
         if (!mapped) continue;
+        const withAppsUri = exposeMcpAppsInTool(member.prefix, mapped);
         seen.add(exposed);
-        out.push({ tool: mapped, serverId: member.serverId, originalName: tool.name });
+        out.push({ tool: withAppsUri, serverId: member.serverId, originalName: tool.name });
       }
     }
     return out;
@@ -195,13 +197,16 @@ export class Aggregator {
   ): Promise<{ result: CallToolResult; serverId: string; toolName: string }> {
     const { serverId, toolName } = this.resolveTool(namespaceId, exposed);
     const timeout = Math.min(options.timeoutMs ?? this.pool.callTimeoutMs, this.pool.callTimeoutMs);
+    const split = splitToolName(exposed, this.separator);
+    const member = split ? this.members(namespaceId).find((m) => m.prefix === split.prefix) : undefined;
     const result = await this.pool.withClient(serverId, (client) =>
       client.callTool(
         { name: toolName, arguments: args },
         { timeout, ...(options.signal ? { signal: options.signal } : {}) }
       )
     );
-    return { result, serverId, toolName };
+    const exposedResult = member ? exposeMcpAppsInCallResult(member.prefix, result) : result;
+    return { result: exposedResult, serverId, toolName };
   }
 
   async listResources(namespaceId: string): Promise<Resource[]> {

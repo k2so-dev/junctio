@@ -16,6 +16,7 @@ import type { Logger } from "../log.ts";
 import { EMPTY_CATALOG, type UpstreamPool } from "../upstream/pool.ts";
 import { UpstreamError } from "../upstream/types.ts";
 import { composeInstructions } from "./instructions.ts";
+import { exposeMcpAppsInCallResult, exposeMcpAppsInTool } from "./mcp-apps-uri.ts";
 import {
   assertUniquePrefixes,
   assertUniqueToolNames,
@@ -158,14 +159,15 @@ export class Aggregator {
         }
         const mapped = this.applyOverride(tool, overrides.get(`${member.serverId} ${tool.name}`), exposed);
         if (!mapped) continue;
+        const withAppsUri = exposeMcpAppsInTool(member.prefix, mapped);
         seen.add(exposed);
-        out.push({ tool: mapped, serverId: member.serverId, originalName: tool.name });
+        out.push({ tool: withAppsUri, serverId: member.serverId, originalName: tool.name });
       }
     }
     return out;
   }
 
-  private resolveTool(namespaceId: string, exposed: string): { serverId: string; toolName: string } {
+  private resolveTool(namespaceId: string, exposed: string): { serverId: string; toolName: string; prefix: string } {
     const split = splitToolName(exposed, this.separator);
     if (!split) throw new UpstreamError(`unknown tool: ${exposed}`, "unknown_tool", "");
     const member = this.members(namespaceId).find((m) => m.prefix === split.prefix);
@@ -184,7 +186,7 @@ export class Aggregator {
     if (override && !override.enabled) {
       throw new UpstreamError(`unknown tool: ${exposed}`, "unknown_tool", member.serverId);
     }
-    return { serverId: member.serverId, toolName: split.tool };
+    return { serverId: member.serverId, toolName: split.tool, prefix: member.prefix };
   }
 
   async callTool(
@@ -193,7 +195,7 @@ export class Aggregator {
     args: Record<string, unknown> | undefined,
     options: { signal?: AbortSignal; timeoutMs?: number } = {}
   ): Promise<{ result: CallToolResult; serverId: string; toolName: string }> {
-    const { serverId, toolName } = this.resolveTool(namespaceId, exposed);
+    const { serverId, toolName, prefix } = this.resolveTool(namespaceId, exposed);
     const timeout = Math.min(options.timeoutMs ?? this.pool.callTimeoutMs, this.pool.callTimeoutMs);
     const result = await this.pool.withClient(serverId, (client) =>
       client.callTool(
@@ -201,7 +203,7 @@ export class Aggregator {
         { timeout, ...(options.signal ? { signal: options.signal } : {}) }
       )
     );
-    return { result, serverId, toolName };
+    return { result: exposeMcpAppsInCallResult(prefix, result), serverId, toolName };
   }
 
   async listResources(namespaceId: string): Promise<Resource[]> {
@@ -223,20 +225,39 @@ export class Aggregator {
     return [];
   }
 
-  private resolveUri(namespaceId: string, exposed: string): { serverId: string; uri: string } {
-    const split = splitUri(exposed);
-    if (!split) throw new UpstreamError(`unknown resource: ${exposed}`, "unknown_resource", "");
-    const member = this.members(namespaceId).find((m) => uriPrefix(m.prefix) === split.prefix);
-    if (!member) throw new UpstreamError(`unknown resource: ${exposed}`, "unknown_resource", "");
-    return { serverId: member.serverId, uri: split.uri };
+  private async resolveUri(
+    namespaceId: string,
+    requested: string
+  ): Promise<{ serverId: string; uri: string; prefix: string | undefined }> {
+    const split = splitUri(requested);
+    const member = split ? this.members(namespaceId).find((m) => uriPrefix(m.prefix) === split.prefix) : undefined;
+    if (split && member) return { serverId: member.serverId, uri: split.uri, prefix: member.prefix };
+    const owners = (await this.catalogs(namespaceId))
+      .filter(({ catalog }) => catalog.resources.some((resource) => resource.uri === requested))
+      .map(({ member }) => member);
+    if (owners.length > 1) {
+      throw new UpstreamError(
+        `ambiguous resource: ${requested} is listed by several servers, use the prefixed uri from resources/list`,
+        "unknown_resource",
+        ""
+      );
+    }
+    const owner = owners[0];
+    if (!owner) throw new UpstreamError(`unknown resource: ${requested}`, "unknown_resource", "");
+    return { serverId: owner.serverId, uri: requested, prefix: undefined };
   }
 
-  async readResource(namespaceId: string, exposed: string): Promise<{ result: ReadResourceResult; serverId: string }> {
-    const { serverId, uri } = this.resolveUri(namespaceId, exposed);
+  async readResource(
+    namespaceId: string,
+    requested: string
+  ): Promise<{ result: ReadResourceResult; serverId: string }> {
+    const { serverId, uri, prefix } = await this.resolveUri(namespaceId, requested);
     const result = await this.pool.withClient(serverId, (client) =>
       client.readResource({ uri }, { timeout: this.pool.callTimeoutMs })
     );
-    return { result, serverId };
+    if (prefix === undefined) return { result, serverId };
+    const contents = result.contents.map((content) => ({ ...content, uri: exposedUri(prefix, content.uri) }));
+    return { result: { ...result, contents }, serverId };
   }
 
   async listPrompts(namespaceId: string): Promise<Prompt[]> {

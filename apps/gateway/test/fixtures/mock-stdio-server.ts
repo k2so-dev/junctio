@@ -99,6 +99,26 @@ server.registerResource("readme", "mock://readme", { title: "Readme", mimeType: 
   contents: [{ uri: uri.href, text: `readme of ${name}` }]
 }));
 
+if (Bun.env.MOCK_UI === "1") {
+  const uiUri = "ui://mock/app";
+  server.registerTool(
+    "ui_app",
+    {
+      title: "UI App",
+      description: "MCP App with a ui resource",
+      inputSchema: {},
+      _meta: { ui: { resourceUri: uiUri } }
+    },
+    async () => ({
+      content: [{ type: "text", text: "rendered" }],
+      _meta: { ui: { resourceUri: uiUri } }
+    })
+  );
+  server.registerResource("ui_app", uiUri, { title: "UI App", mimeType: "text/html" }, async () => ({
+    contents: [{ uri: uiUri, text: "<html>mock app</html>" }]
+  }));
+}
+
 server.registerPrompt(
   "greet",
   { title: "Greet", description: "Greets a person", argsSchema: { who: z.string() } },

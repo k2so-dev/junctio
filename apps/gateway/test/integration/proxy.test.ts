@@ -124,6 +124,24 @@ describe("mcp proxy", () => {
     expect(resources.map((r) => r.uri)).toContain("agents+ui://mock/app");
     const read = await client.readResource({ uri: "agents+ui://mock/app" });
     expect((read.contents[0] as { text: string }).text).toBe("<html>mock app</html>");
+    expect(read.contents[0]?.uri).toBe("agents+ui://mock/app");
+    const bare = await client.readResource({ uri: "ui://mock/app" });
+    expect(bare.contents[0]?.uri).toBe("ui://mock/app");
+    await expect(client.readResource({ uri: "ui://mock/missing" })).rejects.toThrow(/unknown resource/);
+    await client.close();
+  }, 20_000);
+
+  test("rejects a bare resource uri listed by several servers", async () => {
+    const alpha = await seedStdioServer(harness.core, { name: "alpha" });
+    const beta = await seedStdioServer(harness.core, { name: "beta" });
+    const namespaceId = seedNamespace(harness.core, "pair", [{ serverId: alpha }, { serverId: beta }]);
+    const endpointId = seedEndpoint(harness.core, { slug: "pair", namespaceId });
+    const token = await seedApiKey(harness.core, endpointId);
+    const client = await connectClient(`${harness.url}/mcp/pair`, token);
+    await client.listResources();
+    await expect(client.readResource({ uri: "mock://readme" })).rejects.toThrow(/ambiguous resource/);
+    const read = await client.readResource({ uri: "beta+mock://readme" });
+    expect((read.contents[0] as { text: string }).text).toBe("readme of beta");
     await client.close();
   }, 20_000);
 

@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **MCP Apps load their UI through the gateway.** The UI resource URIs a tool advertises in full mode (`_meta.ui.resourceUri`, the legacy `ui/resourceUri` and the Apps SDK `openai/outputTemplate`) and, in both tool modes, the URIs of `resource_link` and embedded resource blocks in tool results now carry the same `<prefix>+` form as `resources/list`, so a client such as ChatGPT can read them back with `resources/read` instead of failing with `unknown resource`. `http(s)` links stay as they are, since the client opens those itself. `resources/read` now returns its contents under prefixed URIs too, and also accepts a bare upstream URI when exactly one server in the namespace lists it.
+
 ## [0.3.0] - 2026-11-26
 
 ### Added

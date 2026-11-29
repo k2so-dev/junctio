@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-29
+
 ### Fixed
 
 - **MCP Apps load their UI through the gateway.** The UI resource URIs a tool advertises in full mode (`_meta.ui.resourceUri`, the legacy `ui/resourceUri` and the Apps SDK `openai/outputTemplate`) and, in both tool modes, the URIs of `resource_link` and embedded resource blocks in tool results now carry the same `<prefix>+` form as `resources/list`, so a client such as ChatGPT can read them back with `resources/read` instead of failing with `unknown resource`. `http(s)` links stay as they are, since the client opens those itself. `resources/read` now returns its contents under prefixed URIs too, and also accepts a bare upstream URI when exactly one server in the namespace lists it.
@@ -138,7 +140,8 @@ First public release.
 
 - The plaintext `servers.env` column and its backfill. Server environments have been stored encrypted for several releases.
 
-[Unreleased]: https://github.com/k2so-dev/junctio/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/k2so-dev/junctio/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/k2so-dev/junctio/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/k2so-dev/junctio/compare/v0.2.6...v0.3.0
 [0.2.6]: https://github.com/k2so-dev/junctio/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/k2so-dev/junctio/compare/v0.2.4...v0.2.5

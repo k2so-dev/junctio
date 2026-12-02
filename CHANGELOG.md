@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- **`cross-spawn` moves to 7.1.0**, closing GHSA-ghv9-86vm-4v8m (CVE-2026-137199), a command injection through batch files on Windows. The gateway was not exposed: the image runs on Linux, and upstreams are started with `Bun.spawn`, not the stdio transport of the MCP SDK that pulls `cross-spawn` in.
+
 ## [0.3.1] - 2026-11-29
 
 ### Fixed

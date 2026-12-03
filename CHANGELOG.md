@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-03
+
 ### Security
 
 - **`cross-spawn` moves to 7.1.2**, closing GHSA-ghv9-86vm-4v8m (CVE-2026-137199), GHSA-w3gc-668g-rf8f (CVE-2026-137197) and GHSA-m6qr-m48x-3xhh (CVE-2026-137198), command and argument injections on Windows. The gateway was not exposed: the image runs on Linux, and upstreams are started with `Bun.spawn`, not the stdio transport of the MCP SDK that pulls `cross-spawn` in.
@@ -144,7 +146,8 @@ First public release.
 
 - The plaintext `servers.env` column and its backfill. Server environments have been stored encrypted for several releases.
 
-[Unreleased]: https://github.com/k2so-dev/junctio/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/k2so-dev/junctio/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/k2so-dev/junctio/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/k2so-dev/junctio/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/k2so-dev/junctio/compare/v0.2.6...v0.3.0
 [0.2.6]: https://github.com/k2so-dev/junctio/compare/v0.2.5...v0.2.6

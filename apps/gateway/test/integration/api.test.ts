@@ -520,6 +520,29 @@ describe("namespaces api", () => {
       await api(`/v1/namespaces/${namespace.id}/tools`)
     );
     expect(updated.find((tool) => tool.toolName === "echo")?.enabled).toBe(false);
+
+    const path = `/v1/namespaces/${namespace.id}/tools`;
+    const first = await json<{ items: typeof tools; total: number; enabledCount: number }>(
+      await api(`${path}?limit=2`)
+    );
+    expect(first.items.map((tool) => tool.toolName)).toEqual(["add", "echo"]);
+    expect(first.total).toBe(3);
+    expect(first.enabledCount).toBe(2);
+
+    const second = await json<typeof first>(await api(`${path}?page=2&limit=2`));
+    expect(second.items.map((tool) => tool.toolName)).toEqual(["whoami"]);
+    expect(second.total).toBe(3);
+
+    const filtered = await json<typeof first>(await api(`${path}?limit=1&search=HIDDEN`));
+    expect(filtered.items.map((tool) => tool.toolName)).toEqual(["echo"]);
+    expect(filtered.total).toBe(1);
+    expect(filtered.enabledCount).toBe(2);
+
+    const empty = await json<typeof first>(await api(`${path}?page=3&limit=2`));
+    expect(empty.items).toEqual([]);
+    expect(empty.total).toBe(3);
+    expect((await api(`${path}?page=0`)).status).toBe(400);
+    expect((await api(`${path}?limit=101`)).status).toBe(400);
   }, 30_000);
 });
 

@@ -38,6 +38,12 @@ const servers = ref<ServerDto[]>([]);
 const tools = ref<NamespaceToolDto[]>([]);
 const toolsLoading = ref(false);
 const toolSearch = ref("");
+const toolPage = ref(1);
+const toolPageSize = 50;
+const toolTotal = ref(0);
+const enabledCount = ref(0);
+const toolPageCount = computed(() => Math.max(1, Math.ceil(toolTotal.value / toolPageSize)));
+let toolRequest = 0;
 const conflicts = ref<string[]>([]);
 const addPick = ref("");
 const creating = ref(false);
@@ -58,19 +64,6 @@ const available = computed(() =>
     .filter((server) => !current.value?.servers.some((member) => member.serverId === server.id))
     .map((server) => ({ value: server.id, label: server.name, hint: server.transport }))
 );
-
-const filteredTools = computed(() => {
-  const term = toolSearch.value.trim().toLowerCase();
-  if (term === "") return tools.value;
-  return tools.value.filter(
-    (tool) =>
-      tool.exposedName.toLowerCase().includes(term) ||
-      tool.serverName.toLowerCase().includes(term) ||
-      (tool.description ?? tool.originalDescription ?? "").toLowerCase().includes(term)
-  );
-});
-
-const enabledCount = computed(() => tools.value.filter((tool) => tool.enabled).length);
 
 const namespaceOptions = computed(() =>
   namespaces.value.map((namespace) => ({
@@ -96,24 +89,49 @@ async function loadAll() {
   }
 }
 
-async function loadTools() {
-  if (!selectedId.value) {
+async function loadTools(refreshNamespace = true) {
+  const request = ++toolRequest;
+  const id = selectedId.value;
+  if (!id) {
     tools.value = [];
+    toolTotal.value = 0;
+    enabledCount.value = 0;
+    toolsLoading.value = false;
     return;
   }
   toolsLoading.value = true;
   try {
-    tools.value = await api.namespaces.tools(selectedId.value);
-    await loadAll();
-    const result = await api.namespaces.validate(selectedId.value);
-    conflicts.value = result.ok ? [] : result.conflicts;
+    const result = await api.namespaces.tools(id, toolPage.value, toolPageSize, toolSearch.value);
+    if (request !== toolRequest) return;
+    toolTotal.value = result.total;
+    enabledCount.value = result.enabledCount;
+    if (toolPage.value > toolPageCount.value) {
+      toolPage.value = toolPageCount.value;
+      await loadTools(refreshNamespace);
+      return;
+    }
+    tools.value = result.items;
+    if (refreshNamespace) {
+      await loadAll();
+      const validation = await api.namespaces.validate(id);
+      if (selectedId.value === id) conflicts.value = validation.ok ? [] : validation.conflicts;
+    }
   } catch (error) {
+    if (selectedId.value !== id) return;
     if (error instanceof ApiError && error.status === 409) {
       conflicts.value = (error.details as { conflicts?: string[] } | null)?.conflicts ?? [error.message];
+    } else if (request === toolRequest) {
+      tools.value = [];
+      toast.error(describeError(error));
     }
   } finally {
-    toolsLoading.value = false;
+    if (request === toolRequest) toolsLoading.value = false;
   }
+}
+
+function changeToolPage(page: number) {
+  toolPage.value = page;
+  void loadTools(false);
 }
 
 async function createNamespace() {
@@ -226,8 +244,9 @@ async function removeMember(serverId: string) {
 
 async function saveOverride(tool: NamespaceToolDto, patch: Partial<NamespaceToolDto>) {
   if (!selectedId.value) return;
+  const id = selectedId.value;
   const next = { ...tool, ...patch };
-  await api.namespaces.putTool(selectedId.value, {
+  await api.namespaces.putTool(id, {
     serverId: tool.serverId,
     toolName: tool.toolName,
     enabled: next.enabled,
@@ -235,7 +254,7 @@ async function saveOverride(tool: NamespaceToolDto, patch: Partial<NamespaceTool
     description: next.description,
     annotations: next.annotations
   });
-  Object.assign(tool, patch);
+  if (selectedId.value === id) await loadTools(false);
 }
 
 async function revertOverride(tool: NamespaceToolDto) {
@@ -244,7 +263,18 @@ async function revertOverride(tool: NamespaceToolDto) {
   await loadTools();
 }
 
-watch(selectedId, () => void loadTools());
+watch(selectedId, () => {
+  toolPage.value = 1;
+  toolTotal.value = 0;
+  enabledCount.value = 0;
+  conflicts.value = [];
+  void loadTools();
+});
+
+watch(toolSearch, (_, __, onCleanup) => {
+  const timeout = setTimeout(() => changeToolPage(1), 250);
+  onCleanup(() => clearTimeout(timeout));
+});
 
 onMounted(async () => {
   await loadAll();
@@ -432,9 +462,9 @@ onMounted(async () => {
             </CardAction>
           </CardHeader>
           <CardContent class="px-0">
-            <p v-if="!toolsLoading && tools.length === 0" class="px-4 py-8 text-center text-muted-foreground">
-              Add a server to this namespace, or start the servers you already added so the gateway can read their
-              catalogs.
+            <p v-if="toolsLoading" role="status" class="px-4 py-8 text-center text-muted-foreground">Loading tools…</p>
+            <p v-else-if="tools.length === 0" class="px-4 py-8 text-center text-muted-foreground">
+              {{ toolSearch.trim() ? "No tools match the filter." : "Add or start a server to load its tools." }}
             </p>
             <Table v-else>
               <TableHeader>
@@ -446,7 +476,7 @@ onMounted(async () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                <TableRow v-for="tool in filteredTools" :key="`${tool.serverId}:${tool.toolName}`" :class="!tool.enabled && 'opacity-50'">
+                <TableRow v-for="tool in tools" :key="`${tool.serverId}:${tool.toolName}`" :class="!tool.enabled && 'opacity-50'">
                   <TableCell>
                     <Switch :model-value="tool.enabled" @update:model-value="saveOverride(tool, { enabled: $event })" />
                   </TableCell>
@@ -494,6 +524,15 @@ onMounted(async () => {
                 </TableRow>
               </TableBody>
             </Table>
+            <nav v-if="toolPageCount > 1" aria-label="Tools pagination" class="flex items-center justify-end gap-3 border-t px-4 py-3">
+              <span class="text-xs text-muted-foreground">Page {{ toolPage }} of {{ toolPageCount }} · {{ toolTotal }} tools</span>
+              <Button variant="outline" size="sm" :disabled="toolsLoading || toolPage === 1" @click="changeToolPage(toolPage - 1)">
+                Previous
+              </Button>
+              <Button variant="outline" size="sm" :disabled="toolsLoading || toolPage === toolPageCount" @click="changeToolPage(toolPage + 1)">
+                Next
+              </Button>
+            </nav>
           </CardContent>
         </Card>
       </template>

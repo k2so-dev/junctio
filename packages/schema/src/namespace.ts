@@ -74,3 +74,9 @@ export const NamespaceToolDto = z.object({
   originalAnnotations: z.record(z.string(), z.unknown()).nullable()
 });
 export type NamespaceToolDto = z.infer<typeof NamespaceToolDto>;
+
+export type NamespaceToolsPage = {
+  items: NamespaceToolDto[];
+  total: number;
+  enabledCount: number;
+};

@@ -140,28 +140,62 @@ export function createNamespacesApi(core: Core): Hono {
   app.get("/:id/tools", async (c) => {
     const row = findNamespace(core, c.req.param("id"));
     if (!row) return notFound(c, "namespace");
+    const query = c.req.query();
+    const paginated = query.page !== undefined || query.limit !== undefined || query.search !== undefined;
+    const page = Number(query.page ?? 1);
+    const limit = Number(query.limit ?? 50);
+    const offset = (page - 1) * limit;
+    if (
+      !Number.isSafeInteger(page) ||
+      page < 1 ||
+      !Number.isSafeInteger(limit) ||
+      limit < 1 ||
+      limit > 100 ||
+      !Number.isSafeInteger(offset)
+    ) {
+      return badRequest(c, "page must be a positive integer and limit must be between 1 and 100");
+    }
+    const search = (query.search ?? "").trim().toLowerCase();
     const overrides = core.aggregator.overrides(row.id);
     const separator = core.aggregator.separator;
     const out: NamespaceToolDto[] = [];
-    for (const member of core.aggregator.members(row.id, false)) {
+    let total = 0;
+    let enabledCount = 0;
+    const members = core.aggregator.members(row.id, false);
+    if (paginated) members.sort((a, b) => a.serverId.localeCompare(b.serverId));
+    for (const member of members) {
       const catalog = await core.pool.safeCatalog(member.serverId);
-      for (const tool of catalog.tools) {
+      const tools = paginated ? [...catalog.tools].sort((a, b) => a.name.localeCompare(b.name)) : catalog.tools;
+      for (const tool of tools) {
         const override = overrides.get(`${member.serverId} ${tool.name}`);
+        const enabled = override?.enabled ?? true;
+        if (enabled) enabledCount++;
+        const exposedName = exposedToolName(member.prefix, tool.name, separator);
+        const description = override?.description ?? null;
+        if (
+          search &&
+          !exposedName.toLowerCase().includes(search) &&
+          !member.serverName.toLowerCase().includes(search) &&
+          !(description ?? tool.description ?? "").toLowerCase().includes(search)
+        )
+          continue;
+        const index = total++;
+        if (paginated && (index < offset || index - offset >= limit)) continue;
         out.push({
           serverId: member.serverId,
           serverName: member.serverName,
           toolName: tool.name,
-          exposedName: exposedToolName(member.prefix, tool.name, separator),
-          enabled: override?.enabled ?? true,
+          exposedName,
+          enabled,
           displayName: override?.displayName ?? null,
-          description: override?.description ?? null,
+          description,
           originalDescription: tool.description ?? null,
           annotations: (override?.annotations as Record<string, unknown> | null) ?? null,
           originalAnnotations: (tool.annotations as Record<string, unknown> | undefined) ?? null
         });
       }
     }
-    return c.json(out);
+    return c.json(paginated ? { items: out, total, enabledCount } : out);
   });
 
   app.put("/:id/tools", async (c) => {

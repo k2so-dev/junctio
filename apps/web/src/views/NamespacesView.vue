@@ -20,6 +20,14 @@ import {
   DialogTitle
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationNext,
+  PaginationPrevious
+} from "@/components/ui/pagination";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -43,7 +51,12 @@ const toolPageSize = 50;
 const toolTotal = ref(0);
 const enabledCount = ref(0);
 const toolPageCount = computed(() => Math.max(1, Math.ceil(toolTotal.value / toolPageSize)));
+const toolRange = computed(() => {
+  const first = (toolPage.value - 1) * toolPageSize + 1;
+  return `${first}–${Math.min(first + toolPageSize - 1, toolTotal.value)}`;
+});
 let toolRequest = 0;
+let conflictRequest = 0;
 const conflicts = ref<string[]>([]);
 const addPick = ref("");
 const creating = ref(false);
@@ -89,7 +102,7 @@ async function loadAll() {
   }
 }
 
-async function loadTools(refreshNamespace = true) {
+async function loadTools() {
   const request = ++toolRequest;
   const id = selectedId.value;
   if (!id) {
@@ -107,31 +120,44 @@ async function loadTools(refreshNamespace = true) {
     enabledCount.value = result.enabledCount;
     if (toolPage.value > toolPageCount.value) {
       toolPage.value = toolPageCount.value;
-      await loadTools(refreshNamespace);
+      await loadTools();
       return;
     }
     tools.value = result.items;
-    if (refreshNamespace) {
-      await loadAll();
-      const validation = await api.namespaces.validate(id);
-      if (selectedId.value === id) conflicts.value = validation.ok ? [] : validation.conflicts;
-    }
   } catch (error) {
-    if (selectedId.value !== id) return;
-    if (error instanceof ApiError && error.status === 409) {
-      conflicts.value = (error.details as { conflicts?: string[] } | null)?.conflicts ?? [error.message];
-    } else if (request === toolRequest) {
-      tools.value = [];
-      toast.error(describeError(error));
-    }
+    if (request !== toolRequest) return;
+    tools.value = [];
+    toast.error(describeError(error));
   } finally {
     if (request === toolRequest) toolsLoading.value = false;
   }
 }
 
+async function checkConflicts() {
+  const request = ++conflictRequest;
+  const id = selectedId.value;
+  if (!id) return;
+  try {
+    const validation = await api.namespaces.validate(id);
+    if (request === conflictRequest) conflicts.value = validation.ok ? [] : validation.conflicts;
+  } catch (error) {
+    if (request !== conflictRequest) return;
+    if (error instanceof ApiError && error.status === 409) {
+      conflicts.value = (error.details as { conflicts?: string[] } | null)?.conflicts ?? [error.message];
+    } else {
+      toast.error(describeError(error));
+    }
+  }
+}
+
+async function reloadNamespace() {
+  conflictRequest++;
+  await Promise.all([loadAll(), loadTools().then(checkConflicts)]);
+}
+
 function changeToolPage(page: number) {
   toolPage.value = page;
-  void loadTools(false);
+  void loadTools();
 }
 
 async function createNamespace() {
@@ -175,8 +201,7 @@ async function addServer() {
   try {
     await api.namespaces.putServer(selectedId.value, { serverId: addPick.value, prefix: null, enabled: true });
     addPick.value = "";
-    await loadAll();
-    await loadTools();
+    await reloadNamespace();
   } catch (error) {
     if (error instanceof ApiError) toast.error(error.message);
   }
@@ -191,8 +216,7 @@ async function updateMember(serverId: string, prefix: string, enabled: boolean) 
       enabled
     });
     conflicts.value = [];
-    await loadAll();
-    await loadTools();
+    await reloadNamespace();
   } catch (error) {
     if (error instanceof ApiError) {
       conflicts.value = [error.message];
@@ -238,8 +262,7 @@ async function openPreview() {
 async function removeMember(serverId: string) {
   if (!selectedId.value) return;
   await api.namespaces.removeServer(selectedId.value, serverId);
-  await loadAll();
-  await loadTools();
+  await reloadNamespace();
 }
 
 async function saveOverride(tool: NamespaceToolDto, patch: Partial<NamespaceToolDto>) {
@@ -254,21 +277,24 @@ async function saveOverride(tool: NamespaceToolDto, patch: Partial<NamespaceTool
     description: next.description,
     annotations: next.annotations
   });
-  if (selectedId.value === id) await loadTools(false);
+  if (selectedId.value !== id) return;
+  if (patch.enabled !== undefined && patch.enabled !== tool.enabled) enabledCount.value += patch.enabled ? 1 : -1;
+  Object.assign(tool, patch);
 }
 
 async function revertOverride(tool: NamespaceToolDto) {
   if (!selectedId.value) return;
   await api.namespaces.resetTool(selectedId.value, tool.serverId, tool.toolName);
-  await loadTools();
+  await reloadNamespace();
 }
 
 watch(selectedId, () => {
+  tools.value = [];
   toolPage.value = 1;
   toolTotal.value = 0;
   enabledCount.value = 0;
   conflicts.value = [];
-  void loadTools();
+  void reloadNamespace();
 });
 
 watch(toolSearch, (_, __, onCleanup) => {
@@ -277,8 +303,7 @@ watch(toolSearch, (_, __, onCleanup) => {
 });
 
 onMounted(async () => {
-  await loadAll();
-  await loadTools();
+  await reloadNamespace();
 });
 </script>
 
@@ -458,15 +483,15 @@ onMounted(async () => {
           <CardHeader class="gap-1 border-b py-3 [.border-b]:pb-3">
             <CardTitle class="text-sm font-medium">Tools</CardTitle>
             <CardAction>
-              <Input v-model="toolSearch" placeholder="Filter tools…" class="h-8 w-56" />
+              <Input v-model="toolSearch" maxlength="200" placeholder="Filter tools…" class="h-8 w-56" />
             </CardAction>
           </CardHeader>
           <CardContent class="px-0">
-            <p v-if="toolsLoading" role="status" class="px-4 py-8 text-center text-muted-foreground">Loading tools…</p>
+            <p v-if="toolsLoading && tools.length === 0" role="status" class="px-4 py-8 text-center text-muted-foreground">Loading tools…</p>
             <p v-else-if="tools.length === 0" class="px-4 py-8 text-center text-muted-foreground">
               {{ toolSearch.trim() ? "No tools match the filter." : "Add or start a server to load its tools." }}
             </p>
-            <Table v-else>
+            <Table v-else :aria-busy="toolsLoading" :class="toolsLoading && 'opacity-60 transition-opacity'">
               <TableHeader>
                 <TableRow>
                   <TableHead class="w-14" />
@@ -524,15 +549,35 @@ onMounted(async () => {
                 </TableRow>
               </TableBody>
             </Table>
-            <nav v-if="toolPageCount > 1" aria-label="Tools pagination" class="flex items-center justify-end gap-3 border-t px-4 py-3">
-              <span class="text-xs text-muted-foreground">Page {{ toolPage }} of {{ toolPageCount }} · {{ toolTotal }} tools</span>
-              <Button variant="outline" size="sm" :disabled="toolsLoading || toolPage === 1" @click="changeToolPage(toolPage - 1)">
-                Previous
-              </Button>
-              <Button variant="outline" size="sm" :disabled="toolsLoading || toolPage === toolPageCount" @click="changeToolPage(toolPage + 1)">
-                Next
-              </Button>
-            </nav>
+            <div v-if="toolPageCount > 1" class="flex items-center justify-between gap-3 border-t px-4 py-2">
+              <span class="text-xs text-muted-foreground">{{ toolRange }} of {{ toolTotal }} tools</span>
+              <Pagination
+                aria-label="Tools pagination"
+                :page="toolPage"
+                :total="toolTotal"
+                :items-per-page="toolPageSize"
+                :sibling-count="1"
+                show-edges
+                class="mx-0 w-auto"
+                @update:page="changeToolPage"
+              >
+                <PaginationContent v-slot="{ items }">
+                  <PaginationPrevious size="sm" />
+                  <template v-for="(item, index) in items" :key="index">
+                    <PaginationItem
+                      v-if="item.type === 'page'"
+                      :value="item.value"
+                      :is-active="item.value === toolPage"
+                      size="icon-sm"
+                    >
+                      {{ item.value }}
+                    </PaginationItem>
+                    <PaginationEllipsis v-else :index="index" class="size-8" />
+                  </template>
+                  <PaginationNext size="sm" />
+                </PaginationContent>
+              </Pagination>
+            </div>
           </CardContent>
         </Card>
       </template>

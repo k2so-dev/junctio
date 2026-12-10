@@ -543,6 +543,29 @@ describe("namespaces api", () => {
     expect(empty.total).toBe(3);
     expect((await api(`${path}?page=0`)).status).toBe(400);
     expect((await api(`${path}?limit=101`)).status).toBe(400);
+    expect((await api(`${path}?page=two`)).status).toBe(400);
+  }, 30_000);
+
+  test("orders namespace tools by exposed name across servers", async () => {
+    const zeta = await createStdioServer("zeta");
+    const alpha = await createStdioServer("alpha");
+    const namespace = await json<{ id: string }>(
+      await api("/v1/namespaces", { method: "POST", body: JSON.stringify({ name: "team" }) })
+    );
+    for (const server of [zeta, alpha]) {
+      await api(`/v1/namespaces/${namespace.id}/servers`, {
+        method: "POST",
+        body: JSON.stringify({ serverId: server.id })
+      });
+    }
+
+    const path = `/v1/namespaces/${namespace.id}/tools`;
+    const expected = ["alpha__add", "alpha__echo", "alpha__whoami", "zeta__add", "zeta__echo", "zeta__whoami"];
+    const all = await json<{ exposedName: string }[]>(await api(path));
+    expect(all.map((tool) => tool.exposedName)).toEqual(expected);
+
+    const page = await json<{ items: { exposedName: string }[] }>(await api(`${path}?page=2&limit=3`));
+    expect(page.items.map((tool) => tool.exposedName)).toEqual(expected.slice(3));
   }, 30_000);
 });
 

@@ -75,8 +75,16 @@ export const NamespaceToolDto = z.object({
 });
 export type NamespaceToolDto = z.infer<typeof NamespaceToolDto>;
 
-export type NamespaceToolsPage = {
-  items: NamespaceToolDto[];
-  total: number;
-  enabledCount: number;
-};
+export const NamespaceToolsQuery = z.object({
+  page: z.coerce.number().int().min(1).max(1_000_000).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  search: z.string().max(200).default("")
+});
+export type NamespaceToolsQuery = z.infer<typeof NamespaceToolsQuery>;
+
+export const NamespaceToolsPage = z.object({
+  items: z.array(NamespaceToolDto),
+  total: z.number().int(),
+  enabledCount: z.number().int()
+});
+export type NamespaceToolsPage = z.infer<typeof NamespaceToolsPage>;

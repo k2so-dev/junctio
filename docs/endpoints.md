@@ -10,9 +10,9 @@ Resources are prefixed in the URI scheme, so `mock://readme` from a server prefi
 
 An endpoint also answers with `instructions`, the prose a client reads before it calls anything. It is composed rather than written: the namespace description first, then one `## <prefix>` section per enabled server carrying the instructions that server announced on connect. A server that announces nothing contributes no section, a quarantined one is left out, and when nothing contributes the field is omitted entirely. Per namespace membership you can replace what a server says with your own text, which is what the Instructions column in Namespaces edits; clearing it goes back to the upstream wording. `GET /v1/namespaces/:id/instructions` and the `preview_namespace_instructions` tool of [the management server](management-mcp.md) return the composed text, and the Namespaces page previews it behind one button.
 
-The Tools table in Namespaces loads up to 50 tools at a time. The filter searches tool names, server names, and descriptions across the namespace. The count of exposed tools reflects the entire namespace.
+The Tools table in Namespaces loads up to 50 tools at a time, with numbered pages. The filter searches tool names, server names, and descriptions across the namespace. The count of exposed tools reflects the entire namespace.
 
-The admin API at `GET /v1/namespaces/:id/tools` accepts optional `page` (one-based, defaults to 1), `limit` (1–100, defaults to 50), and `search` parameters. With any of these parameters, it returns `{ items, total, enabledCount }`. The total counts matching tools and `enabledCount` counts enabled tools across the namespace. Requests without these parameters return the full array for compatibility.
+The admin API at `GET /v1/namespaces/:id/tools` accepts optional `page` (one-based, defaults to 1), `limit` (1–100, defaults to 50), and `search` (up to 200 characters) parameters. With any of these parameters, it returns `{ items, total, enabledCount }`. The total counts matching tools and `enabledCount` counts enabled tools across the namespace. Requests without these parameters return the full array for compatibility. Both forms list tools sorted by exposed name.
 
 A dead upstream does not take the rest down. `tools/list` queries every server in parallel with a five second per-server timeout and returns what it has.
 

@@ -153,10 +153,14 @@ The test suite covers the things the product claims: upstream refresh under a fi
 
 The gateway runs arbitrary packages and holds tokens for every integration you connect. Read [SECURITY.md](.github/SECURITY.md) before exposing it to anyone but yourself.
 
-## License
-
-MIT
-
 ## Contributing
 
 See [CONTRIBUTING.md](.github/CONTRIBUTING.md) for the setup, the checks a pull request has to pass, and the repository layout. Report a vulnerability privately as described in [SECURITY.md](.github/SECURITY.md).
+
+<a href="https://github.com/k2so-dev/junctio/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=k2so-dev/junctio" alt="Contributors" />
+</a>
+
+## License
+
+MIT

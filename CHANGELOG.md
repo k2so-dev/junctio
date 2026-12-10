@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-10
+
 ### Changed
 
 - **The Tools table in Namespaces loads one page of 50 tools at a time, so a namespace with thousands of tools opens without loading them all into the browser.** Pages are numbered, the filter runs on the gateway across the whole namespace, and the count of exposed tools still covers every tool. Toggling a tool no longer reloads the table. `GET /v1/namespaces/:id/tools` takes optional `page`, `limit` and `search` parameters and then answers with `{ items, total, enabledCount }`; without them it returns the full array as before. Both forms now list tools sorted by exposed name. See [Endpoints](docs/endpoints.md).
@@ -150,7 +152,8 @@ First public release.
 
 - The plaintext `servers.env` column and its backfill. Server environments have been stored encrypted for several releases.
 
-[Unreleased]: https://github.com/k2so-dev/junctio/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/k2so-dev/junctio/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/k2so-dev/junctio/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/k2so-dev/junctio/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/k2so-dev/junctio/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/k2so-dev/junctio/compare/v0.2.6...v0.3.0

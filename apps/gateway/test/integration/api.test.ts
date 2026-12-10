@@ -520,6 +520,52 @@ describe("namespaces api", () => {
       await api(`/v1/namespaces/${namespace.id}/tools`)
     );
     expect(updated.find((tool) => tool.toolName === "echo")?.enabled).toBe(false);
+
+    const path = `/v1/namespaces/${namespace.id}/tools`;
+    const first = await json<{ items: typeof tools; total: number; enabledCount: number }>(
+      await api(`${path}?limit=2`)
+    );
+    expect(first.items.map((tool) => tool.toolName)).toEqual(["add", "echo"]);
+    expect(first.total).toBe(3);
+    expect(first.enabledCount).toBe(2);
+
+    const second = await json<typeof first>(await api(`${path}?page=2&limit=2`));
+    expect(second.items.map((tool) => tool.toolName)).toEqual(["whoami"]);
+    expect(second.total).toBe(3);
+
+    const filtered = await json<typeof first>(await api(`${path}?limit=1&search=HIDDEN`));
+    expect(filtered.items.map((tool) => tool.toolName)).toEqual(["echo"]);
+    expect(filtered.total).toBe(1);
+    expect(filtered.enabledCount).toBe(2);
+
+    const empty = await json<typeof first>(await api(`${path}?page=3&limit=2`));
+    expect(empty.items).toEqual([]);
+    expect(empty.total).toBe(3);
+    expect((await api(`${path}?page=0`)).status).toBe(400);
+    expect((await api(`${path}?limit=101`)).status).toBe(400);
+    expect((await api(`${path}?page=two`)).status).toBe(400);
+  }, 30_000);
+
+  test("orders namespace tools by exposed name across servers", async () => {
+    const zeta = await createStdioServer("zeta");
+    const alpha = await createStdioServer("alpha");
+    const namespace = await json<{ id: string }>(
+      await api("/v1/namespaces", { method: "POST", body: JSON.stringify({ name: "team" }) })
+    );
+    for (const server of [zeta, alpha]) {
+      await api(`/v1/namespaces/${namespace.id}/servers`, {
+        method: "POST",
+        body: JSON.stringify({ serverId: server.id })
+      });
+    }
+
+    const path = `/v1/namespaces/${namespace.id}/tools`;
+    const expected = ["alpha__add", "alpha__echo", "alpha__whoami", "zeta__add", "zeta__echo", "zeta__whoami"];
+    const all = await json<{ exposedName: string }[]>(await api(path));
+    expect(all.map((tool) => tool.exposedName)).toEqual(expected);
+
+    const page = await json<{ items: { exposedName: string }[] }>(await api(`${path}?page=2&limit=3`));
+    expect(page.items.map((tool) => tool.exposedName)).toEqual(expected.slice(3));
   }, 30_000);
 });
 

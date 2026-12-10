@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **The Tools table in Namespaces loads one page of 50 tools at a time, so a namespace with thousands of tools opens without loading them all into the browser.** Pages are numbered, the filter runs on the gateway across the whole namespace, and the count of exposed tools still covers every tool. Toggling a tool no longer reloads the table. `GET /v1/namespaces/:id/tools` takes optional `page`, `limit` and `search` parameters and then answers with `{ items, total, enabledCount }`; without them it returns the full array as before. Both forms now list tools sorted by exposed name. See [Endpoints](docs/endpoints.md).
+
 ## [0.3.2] - 2026-12-03
 
 ### Security

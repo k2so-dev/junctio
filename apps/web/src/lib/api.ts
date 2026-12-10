@@ -19,7 +19,7 @@ import type {
   NamespaceInstructionsDto,
   NamespacePatch,
   NamespaceServerInput,
-  NamespaceToolDto,
+  NamespaceToolsPage,
   OAuthClientDto,
   RegistryDetailDto,
   RegistryListDto,
@@ -173,7 +173,10 @@ export const api = {
       request<NamespaceDto>("POST", `/v1/namespaces/${id}/servers`, input),
     removeServer: (id: string, serverId: string) => request<void>("DELETE", `/v1/namespaces/${id}/servers/${serverId}`),
     instructions: (id: string) => request<NamespaceInstructionsDto>("GET", `/v1/namespaces/${id}/instructions`),
-    tools: (id: string) => request<NamespaceToolDto[]>("GET", `/v1/namespaces/${id}/tools`),
+    tools: (id: string, page: number, limit: number, search: string) => {
+      const query = new URLSearchParams({ page: String(page), limit: String(limit), search });
+      return request<NamespaceToolsPage>("GET", `/v1/namespaces/${id}/tools?${query}`);
+    },
     putTool: (id: string, input: ToolOverrideInput) =>
       request<{ ok: boolean }>("PUT", `/v1/namespaces/${id}/tools`, input),
     resetTool: (id: string, serverId: string, toolName: string) =>

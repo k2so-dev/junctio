@@ -22,7 +22,7 @@ import { checkOrigin } from "./origin.ts";
 import { EndpointLimiter, clientAddress } from "./ratelimit.ts";
 import type { AppEnv } from "./env.ts";
 import { UpstreamError } from "../upstream/types.ts";
-import { compactInstructions, compactTools, EXECUTE_TOOL, SEARCH_TOOL } from "../compact/describe.ts";
+import { compactInstructions, compactTools } from "../compact/describe.ts";
 import { compactCatalog, isCompactTool, runCompactTool } from "../compact/handler.ts";
 import { hotToolNames, hybridInstructions } from "../compact/hot.ts";
 
@@ -331,10 +331,17 @@ export function createMcpRoute(options: McpRouteOptions): Hono<AppEnv> {
 
 async function hybridTools(core: Core, endpoint: EndpointRow) {
   const { aggregator } = core;
-  const hot = new Set(hotToolNames(core.db, endpoint.id, [SEARCH_TOOL, EXECUTE_TOOL]));
-  const listed = (await aggregator.listTools(endpoint.namespaceId))
-    .map((item) => item.tool)
-    .filter((tool) => hot.has(tool.name));
+  const tools = (await aggregator.listTools(endpoint.namespaceId)).map((item) => item.tool);
+  const hot = new Set(
+    hotToolNames(
+      core.db,
+      endpoint.id,
+      tools.map((tool) => tool.name)
+    )
+  );
   const catalog = await compactCatalog(core, endpoint.namespaceId);
-  return [...listed, ...compactTools(catalog, aggregator.separator, core.sandbox.defaults)];
+  return [
+    ...tools.filter((tool) => hot.has(tool.name)),
+    ...compactTools(catalog, aggregator.separator, core.sandbox.defaults)
+  ];
 }

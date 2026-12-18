@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNotNull, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/index.ts";
 import { requestLog } from "../db/schema.ts";
 
@@ -11,7 +11,8 @@ export function hybridInstructions(instructions: string | undefined): string {
   return instructions ? `${HYBRID_PREAMBLE}\n\n${instructions}` : HYBRID_PREAMBLE;
 }
 
-export function hotToolNames(db: Db, endpointId: string, exclude: string[], limit = HOT_TOOLS): string[] {
+export function hotToolNames(db: Db, endpointId: string, candidates: string[], limit = HOT_TOOLS): string[] {
+  if (candidates.length === 0) return [];
   const calls = sql<number>`count(*)`;
   return db
     .select({ tool: requestLog.tool, calls })
@@ -21,8 +22,7 @@ export function hotToolNames(db: Db, endpointId: string, exclude: string[], limi
         eq(requestLog.endpointId, endpointId),
         eq(requestLog.method, "tools/call"),
         eq(requestLog.status, "ok"),
-        isNotNull(requestLog.tool),
-        notInArray(requestLog.tool, exclude),
+        inArray(requestLog.tool, candidates),
         gte(requestLog.ts, Date.now() - HOT_WINDOW_MS)
       )
     )

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { hotToolNames } from "../../src/compact/hot.ts";
 import { requestLog } from "../../src/db/schema.ts";
 import {
   connectClient,
@@ -24,7 +25,7 @@ async function setup() {
   const serverId = await seedStdioServer(harness.core, { name: "mock" });
   const namespaceId = seedNamespace(harness.core, "default", [{ serverId }]);
   const endpointId = seedEndpoint(harness.core, { slug: "default", namespaceId, toolMode: "full" });
-  return seedApiKey(harness.core, endpointId);
+  return { token: await seedApiKey(harness.core, endpointId), endpointId };
 }
 
 function text(result: { content?: unknown }): string {
@@ -41,7 +42,7 @@ async function toolNames(token: string): Promise<string[]> {
 
 describe("hybrid tool mode", () => {
   test("lists the tools this endpoint calls most next to search and execute", async () => {
-    const token = await setup();
+    const { token } = await setup();
     expect(await toolNames(token)).toEqual(["execute", "search"]);
 
     const client = await connectClient(`${harness.url}/mcp/default?tools=hybrid`, token);
@@ -57,7 +58,7 @@ describe("hybrid tool mode", () => {
   });
 
   test("the request log records the sizes of a call", async () => {
-    const token = await setup();
+    const { token } = await setup();
     const client = await connectClient(`${harness.url}/mcp/default?tools=full`, token);
     await client.callTool({ name: "mock__echo", arguments: { message: "hi" } });
     await client.close();
@@ -68,5 +69,24 @@ describe("hybrid tool mode", () => {
       .find((row) => row.tool === "mock__echo");
     expect(call?.requestBytes).toBe(16);
     expect(call?.responseBytes).toBeGreaterThan(20);
+  });
+
+  test("tools that are no longer listed do not take hot slots", async () => {
+    const { endpointId } = await setup();
+    const row = (tool: string) => ({
+      endpointId,
+      serverId: null,
+      method: "tools/call",
+      tool,
+      protocol: null,
+      durationMs: 1,
+      status: "ok" as const,
+      errorCode: null
+    });
+    harness.core.db
+      .insert(requestLog)
+      .values([...Array.from({ length: 5 }, () => row("old__gone")), row("mock__echo")])
+      .run();
+    expect(hotToolNames(harness.core.db, endpointId, ["mock__echo", "mock__add"], 1)).toEqual(["mock__echo"]);
   });
 });

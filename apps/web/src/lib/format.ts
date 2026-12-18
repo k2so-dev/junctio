@@ -41,6 +41,13 @@ export function duration(ms: number): string {
   return `${Math.round(ms / 60_000)}m`;
 }
 
+export function byteSize(bytes: number | null | undefined): string {
+  if (bytes === null || bytes === undefined) return "—";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export function countdown(ms: number): string {
   if (ms <= 0) return "expired";
   const total = Math.floor(ms / 1000);

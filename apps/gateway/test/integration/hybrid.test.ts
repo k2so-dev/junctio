@@ -60,8 +60,15 @@ describe("hybrid tool mode", () => {
   test("the request log records the sizes of a call", async () => {
     const { token } = await setup();
     const client = await connectClient(`${harness.url}/mcp/default?tools=full`, token);
+    await client.listTools();
     await client.callTool({ name: "mock__echo", arguments: { message: "hi" } });
     await client.close();
+    const listed = harness.core.db
+      .select()
+      .from(requestLog)
+      .all()
+      .find((row) => row.method === "tools/list");
+    expect(listed?.responseBytes).toBeGreaterThan(100);
     const call = harness.core.db
       .select()
       .from(requestLog)

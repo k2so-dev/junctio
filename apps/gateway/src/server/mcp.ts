@@ -150,7 +150,8 @@ async function buildServer(
       protocol,
       durationMs: Date.now() - started,
       status: "ok",
-      errorCode: null
+      errorCode: null,
+      responseBytes: byteSize({ tools })
     });
     return { tools };
   });

@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
-import { clockTime, duration, durationTone } from "@/lib/format";
+import { byteSize, clockTime, duration, durationTone } from "@/lib/format";
 import { toast } from "vue-sonner";
 import { useSession } from "@/stores/session";
 import { usePolling } from "@/composables/usePolling";
@@ -103,6 +103,8 @@ usePolling(load, 10_000);
             <TableHead class="w-32">Server</TableHead>
             <TableHead class="min-w-52">Method / tool</TableHead>
             <TableHead class="w-28">Protocol</TableHead>
+            <TableHead class="w-24 text-right">Request</TableHead>
+            <TableHead class="w-24 text-right">Response</TableHead>
             <TableHead class="w-24 text-right">Duration</TableHead>
             <TableHead class="w-40">Status</TableHead>
           </TableRow>
@@ -116,6 +118,8 @@ usePolling(load, 10_000);
             <TableCell class="max-w-[160px] truncate">{{ row.serverName ?? "—" }}</TableCell>
             <TableCell class="max-w-0 truncate">{{ row.tool ?? row.method }}</TableCell>
             <TableCell class="text-muted-foreground">{{ row.protocol ?? "—" }}</TableCell>
+            <TableCell class="text-right text-muted-foreground">{{ byteSize(row.requestBytes) }}</TableCell>
+            <TableCell class="text-right text-muted-foreground">{{ byteSize(row.responseBytes) }}</TableCell>
             <TableCell :class="['text-right', durationTone(row.durationMs)]">
               {{ duration(row.durationMs) }}
             </TableCell>

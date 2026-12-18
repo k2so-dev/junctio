@@ -192,7 +192,7 @@ If per-tool approval matters for some tools, hide them from the namespace, put t
 
 ## Request log
 
-A compact run writes one row for the `search` or `execute` call and one row per tool the code called, with the server and the outcome, so per-server statistics look the same as in full mode. Every row of a tool call also carries the size of the arguments and of the result in bytes; for `execute` these are the size of the code and of what it returned. A failed run carries one of these codes:
+A compact run writes one row for the `search` or `execute` call and one row per tool the code called, with the server and the outcome, so per-server statistics look the same as in full mode. Every row of a tool call also carries the size of the arguments and of the result in bytes; for `execute` these are the size of the code and of what it returned. A `tools/list` row carries the size of the tool list it returned, which is what the client puts into the model's context on every turn, so comparing it across modes shows what a mode saves. A failed run carries one of these codes:
 
 | Code | Meaning |
 | --- | --- |

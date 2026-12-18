@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **The image runs Node.js 22.24.0 and uv 0.14.0**, picking up the December Node security release. uv 0.14 validates wheels more strictly and caches them by content; servers started with `uvx` keep working, and the existing `/cache/uv` is reused as is.
+- **The MCP SDK moves to 2.6.0.** A request with invalid parameters for a spec method now gets `-32602` instead of `-32603` from the gateway, as the SDK changed the code it answers with.
+
 ## [0.3.4] - 2026-12-19
 
 ### Added

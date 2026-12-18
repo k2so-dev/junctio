@@ -49,10 +49,11 @@ const { draft, dirty, busy, reset, save, settings } = useSettingsDraft([
             <TabsList class="h-8">
               <TabsTrigger value="compact" class="text-xs">Compact</TabsTrigger>
               <TabsTrigger value="full" class="text-xs">Full</TabsTrigger>
+              <TabsTrigger value="hybrid" class="text-xs">Hybrid</TabsTrigger>
             </TabsList>
           </Tabs>
           <template #description>
-            Compact gives a client search and execute instead of every tool. Existing endpoints keep their own mode.
+            Compact gives a client search and execute instead of every tool, hybrid adds the tools an endpoint calls most. Existing endpoints keep their own mode.
           </template>
         </SettingsRow>
         <SettingsRow label="Request log retention" for="retention">

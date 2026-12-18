@@ -1,9 +1,10 @@
 # Tool modes
 
-An endpoint hands its tools to a client in one of two modes.
+An endpoint hands its tools to a client in one of three modes.
 
 - **Full** lists every tool of every server in the namespace, as an MCP server normally does. The client puts all of them, with their descriptions and input schemas, into the model's context.
 - **Compact** lists two tools, `search` and `execute`. The model looks tools up in the catalog and calls them from a short piece of JavaScript, so the catalog stays on the gateway and only what the model asked for reaches its context.
+- **Hybrid** lists the tools this endpoint calls most, in full, next to `search` and `execute`. Everything else stays reachable through the catalog, so the model calls its usual tools directly and looks up the rest.
 
 Compact mode is the pattern Cloudflare calls [Code Mode](https://blog.cloudflare.com/code-mode-mcp/) and uses for its own [API server](https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/). Junctio applies it to whatever servers you put behind an endpoint.
 
@@ -21,9 +22,9 @@ The second gain is fewer round trips. A model that needs three lookups and a wri
 
 **Upgrades keep full mode.** When a gateway that already has data is upgraded, every existing endpoint is set to full and the default for new endpoints is set to full too, so nothing changes for the clients you already have. Switch an endpoint on its page, or change the default in Settings, when you are ready.
 
-Per endpoint, the *Tools* card on the endpoint page switches between the two. Through the API it is the `toolMode` field of an endpoint (`"compact"` or `"full"`) and `defaultToolMode` in the settings; the [management server](management-mcp.md) takes the same fields.
+Per endpoint, the *Tools* card on the endpoint page switches between them and shows how many tools the namespace exposes. Through the API it is the `toolMode` field of an endpoint (`"compact"`, `"full"` or `"hybrid"`) and `defaultToolMode` in the settings; the [management server](management-mcp.md) takes the same fields.
 
-Per client, add `?tools=compact` or `?tools=full` to the endpoint URL. The parameter overrides the endpoint's mode for that client only, so one endpoint can serve a client that wants compact and one that wants full. Any other value is refused with a 400.
+Per client, add `?tools=compact`, `?tools=full` or `?tools=hybrid` to the endpoint URL. The parameter overrides the endpoint's mode for that client only, so one endpoint can serve a client that wants compact and one that wants full. Any other value is refused with a 400.
 
 ```
 https://mcp.example.com/mcp/main?tools=full
@@ -35,6 +36,18 @@ Full mode is the better choice when:
 - the namespace has a handful of small tools, where the saving is small;
 - you rely on the client asking for approval per tool (see [Approvals](#approvals) below);
 - the model is a small one that writes JavaScript poorly.
+
+Hybrid mode is the better choice when the namespace has many tools, roughly fifty or more, and a client keeps using the same handful of them. With only a few tools full mode is cheaper, because every lookup through `search` costs a turn.
+
+## How hybrid mode works
+
+`tools/list` returns the endpoint's hot tools exactly as full mode would, followed by `search` and `execute`. The hot tools are the 15 that this endpoint called successfully most often over the last 30 days, counted from the [request log](#request-log), among the tools the namespace exposes right now. A hidden tool, a removed server or a renamed prefix drops out of the ranking at once.
+
+A new endpoint has no history yet, so its first sessions see only `search` and `execute`, as in compact mode. The list fills in as the endpoint is used and settles once its usual tools have been called a few times. The history belongs to the endpoint, so clients that share one endpoint share the ranking; give a client its own endpoint when its work looks different.
+
+The list is read when the client asks for tools, which most clients do once per session. A ranking that changes between sessions means a different tool list, so a client's prompt cache from an earlier session may not match. The request log retention in Settings bounds the history: with the default of seven days, a tool unused for a week leaves the list but stays callable through `search` and `execute`.
+
+Calls to listed tools go to the upstream as in full mode. `search` and `execute` work as described below and see the whole catalog, hot tools included, so a script can call several of them in one step. The instructions start with a short paragraph that says which tools are listed and how to reach the others.
 
 ## How compact mode works
 
@@ -175,11 +188,11 @@ Every run loads the catalog afresh, so its size sets the floor of a run's time: 
 
 Clients that ask before a tool runs see `execute`, not the individual tools the code calls. Approving `execute` once approves whatever the code does. Its annotations are derived from the catalog: `readOnlyHint` only when every tool behind the endpoint is read-only, `destructiveHint` as soon as one tool might be destructive. A client that auto-approves read-only tools will therefore auto-approve `execute` only on an endpoint where nothing can write.
 
-If per-tool approval matters for some tools, hide them from the namespace, put them behind a separate endpoint in full mode, or give that client `?tools=full`.
+If per-tool approval matters for some tools, hide them from the namespace, put them behind a separate endpoint in full mode, or give that client `?tools=full`. In hybrid mode the listed tools keep their own approval, the rest share the one for `execute`.
 
 ## Request log
 
-A compact run writes one row for the `search` or `execute` call and one row per tool the code called, with the server and the outcome, so per-server statistics look the same as in full mode. A failed run carries one of these codes:
+A compact run writes one row for the `search` or `execute` call and one row per tool the code called, with the server and the outcome, so per-server statistics look the same as in full mode. Every row of a tool call also carries the size of the arguments and of the result in bytes; for `execute` these are the size of the code and of what it returned. A failed run carries one of these codes:
 
 | Code | Meaning |
 | --- | --- |

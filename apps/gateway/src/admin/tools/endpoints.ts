@@ -41,7 +41,7 @@ export function registerEndpointTools(server: McpServer, deps: AdminDeps): void 
     {
       title: "Create an endpoint",
       description:
-        "Publish a namespace at a url. The slug becomes the path. Auth mode api_key needs a key, which only a human can issue from the web ui. protocolMin defaults to the newest revision, which refuses older clients. toolMode compact exposes the tools through search and execute, full lists every tool; it defaults to the setting defaultToolMode.",
+        "Publish a namespace at a url. The slug becomes the path. Auth mode api_key needs a key, which only a human can issue from the web ui. protocolMin defaults to the newest revision, which refuses older clients. toolMode compact exposes the tools through search and execute, full lists every tool, hybrid lists the tools this endpoint calls most next to search and execute and pays off for namespaces with many tools; it defaults to the setting defaultToolMode.",
       inputSchema: EndpointInput,
       annotations: MUTATES
     },

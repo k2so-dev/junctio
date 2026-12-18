@@ -7,7 +7,7 @@ import {
   Server,
   WebStandardStreamableHTTPServerTransport
 } from "@modelcontextprotocol/server";
-import { latestProtocolVersion, protocolVersions, type ToolMode } from "@junctio/schema";
+import { latestProtocolVersion, protocolVersions, ToolMode } from "@junctio/schema";
 import type { Core } from "../core.ts";
 import { VERSION } from "../config.ts";
 import type { EndpointRow } from "../db/schema.ts";
@@ -25,8 +25,6 @@ import { UpstreamError } from "../upstream/types.ts";
 import { compactInstructions, compactTools } from "../compact/describe.ts";
 import { compactCatalog, isCompactTool, runCompactTool } from "../compact/handler.ts";
 import { hotToolNames, hybridInstructions } from "../compact/hot.ts";
-
-type ServeMode = ToolMode | "hybrid";
 
 export type McpRouteOptions = {
   core: Core;
@@ -68,7 +66,7 @@ async function serveLegacy(
   request: Request,
   body: unknown,
   protocol: string | null,
-  mode: ServeMode
+  mode: ToolMode
 ): Promise<Response> {
   const server = await buildServer(core, endpoint, request, body, protocol, mode);
   const transport = new WebStandardStreamableHTTPServerTransport({
@@ -102,13 +100,14 @@ export function jsonRpcError(
 
 const HANDSHAKE_METHODS = new Set(["initialize", "server/discover"]);
 
-export function requestedToolMode(request: Request, endpoint: EndpointRow): ServeMode | null {
+export function requestedToolMode(request: Request, endpoint: EndpointRow): ToolMode | null {
   const value = new URL(request.url).searchParams.get("tools");
   if (value === null || value === "") return endpoint.toolMode;
-  return value === "compact" || value === "full" || value === "hybrid" ? value : null;
+  const parsed = ToolMode.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
-async function handshakeInstructions(core: Core, endpoint: EndpointRow, mode: ServeMode): Promise<string | undefined> {
+async function handshakeInstructions(core: Core, endpoint: EndpointRow, mode: ToolMode): Promise<string | undefined> {
   const instructions = await core.aggregator.instructions(endpoint.namespaceId);
   if (mode === "hybrid") return hybridInstructions(instructions);
   return mode === "compact" ? compactInstructions(instructions) : instructions;
@@ -120,7 +119,7 @@ async function buildServer(
   httpRequest: Request,
   body: unknown,
   protocol: string | null,
-  mode: ServeMode
+  mode: ToolMode
 ): Promise<Server> {
   const method = requestedMethod(body);
   const instructions =
@@ -246,7 +245,7 @@ export function createMcpRoute(options: McpRouteOptions): Hono<AppEnv> {
     request: Request,
     body: unknown,
     protocol: string | null,
-    mode: ServeMode
+    mode: ToolMode
   ): Promise<Response> => {
     const handler = createMcpHandler(() => buildServer(core, endpoint, request, body, protocol, mode), {
       legacy: "reject",

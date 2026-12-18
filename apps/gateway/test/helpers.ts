@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client, StreamableHTTPClientTransport, type VersionNegotiationMode } from "@modelcontextprotocol/client";
+import type { ToolMode } from "@junctio/schema";
 import { loadConfig, type Config } from "../src/config.ts";
 import { createCore, type Core, type CoreOptions } from "../src/core.ts";
 import { createApp } from "../src/server/app.ts";
@@ -185,7 +186,7 @@ export function seedEndpoint(
     namespaceId: string;
     authMode?: "none" | "api_key" | "oauth" | "any";
     protocolMin?: string;
-    toolMode?: "compact" | "full";
+    toolMode?: ToolMode;
   }
 ): string {
   const id = randomId();

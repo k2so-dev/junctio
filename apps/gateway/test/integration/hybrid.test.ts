@@ -21,10 +21,10 @@ afterEach(async () => {
   await harness.stop();
 });
 
-async function setup() {
+async function setup(toolMode: "full" | "hybrid" = "full") {
   const serverId = await seedStdioServer(harness.core, { name: "mock" });
   const namespaceId = seedNamespace(harness.core, "default", [{ serverId }]);
-  const endpointId = seedEndpoint(harness.core, { slug: "default", namespaceId, toolMode: "full" });
+  const endpointId = seedEndpoint(harness.core, { slug: "default", namespaceId, toolMode });
   return { token: await seedApiKey(harness.core, endpointId), endpointId };
 }
 
@@ -88,5 +88,14 @@ describe("hybrid tool mode", () => {
       .values([...Array.from({ length: 5 }, () => row("old__gone")), row("mock__echo")])
       .run();
     expect(hotToolNames(harness.core.db, endpointId, ["mock__echo", "mock__add"], 1)).toEqual(["mock__echo"]);
+  });
+
+  test("an endpoint set to hybrid serves hybrid without the query parameter", async () => {
+    const { token } = await setup("hybrid");
+    const client = await connectClient(`${harness.url}/mcp/default`, token);
+    expect((await client.listTools()).tools.map((tool) => tool.name).sort()).toEqual(["execute", "search"]);
+    expect(text(await client.callTool({ name: "mock__add", arguments: { a: 1, b: 1 } }))).toBe("2");
+    expect(client.getInstructions()).toStartWith("The tools this endpoint uses most are listed directly");
+    await client.close();
   });
 });

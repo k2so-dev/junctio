@@ -46,8 +46,8 @@ describe("sandboxValue", () => {
 });
 
 describe("render", () => {
-  test("keeps small values and pretty prints them", () => {
-    expect(render({ a: 1 })).toEqual({ text: '{\n  "a": 1\n}', truncated: false });
+  test("keeps small values on one line", () => {
+    expect(render({ a: 1 })).toEqual({ text: '{"a":1}', truncated: false });
     expect(render("text")).toEqual({ text: "text", truncated: false });
   });
 

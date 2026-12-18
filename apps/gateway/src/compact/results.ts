@@ -136,8 +136,6 @@ export function render(value: unknown, maxChars = RESULT_CHARS): { text: string;
     if (value.length <= maxChars) return { text: value, truncated: false };
     return { text: value.slice(0, maxChars), truncated: true };
   }
-  const pretty = JSON.stringify(value, null, 2) ?? "null";
-  if (pretty.length <= maxChars) return { text: pretty, truncated: false };
   const compact = JSON.stringify(value) ?? "null";
   if (compact.length <= maxChars) return { text: compact, truncated: false };
   for (const [stringCap, itemCap] of SCHEDULE) {

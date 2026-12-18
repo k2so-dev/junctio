@@ -49,7 +49,9 @@ export const RequestLogDto = z.object({
   protocol: z.string().nullable(),
   durationMs: z.number(),
   status: z.enum(["ok", "error"]),
-  errorCode: z.string().nullable()
+  errorCode: z.string().nullable(),
+  requestBytes: z.number().nullable(),
+  responseBytes: z.number().nullable()
 });
 export type RequestLogDto = z.infer<typeof RequestLogDto>;
 

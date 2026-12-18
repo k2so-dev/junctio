@@ -1,0 +1,72 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { requestLog } from "../../src/db/schema.ts";
+import {
+  connectClient,
+  seedApiKey,
+  seedEndpoint,
+  seedNamespace,
+  seedStdioServer,
+  startHarness,
+  type Harness
+} from "../helpers.ts";
+
+let harness: Harness;
+
+beforeEach(async () => {
+  harness = await startHarness();
+});
+
+afterEach(async () => {
+  await harness.stop();
+});
+
+async function setup() {
+  const serverId = await seedStdioServer(harness.core, { name: "mock" });
+  const namespaceId = seedNamespace(harness.core, "default", [{ serverId }]);
+  const endpointId = seedEndpoint(harness.core, { slug: "default", namespaceId, toolMode: "full" });
+  return seedApiKey(harness.core, endpointId);
+}
+
+function text(result: { content?: unknown }): string {
+  const blocks = (result.content ?? []) as { type: string; text?: string }[];
+  return blocks.map((block) => block.text ?? "").join("\n");
+}
+
+async function toolNames(token: string): Promise<string[]> {
+  const client = await connectClient(`${harness.url}/mcp/default?tools=hybrid`, token);
+  const names = (await client.listTools()).tools.map((tool) => tool.name).sort();
+  await client.close();
+  return names;
+}
+
+describe("hybrid tool mode", () => {
+  test("lists the tools this endpoint calls most next to search and execute", async () => {
+    const token = await setup();
+    expect(await toolNames(token)).toEqual(["execute", "search"]);
+
+    const client = await connectClient(`${harness.url}/mcp/default?tools=hybrid`, token);
+    expect(text(await client.callTool({ name: "mock__add", arguments: { a: 2, b: 3 } }))).toBe("5");
+    const run = await client.callTool({
+      name: "execute",
+      arguments: { code: 'async () => tools.mock__echo({ message: "hi" })' }
+    });
+    expect(text(run)).toBe("mock: hi");
+    await client.close();
+
+    expect(await toolNames(token)).toEqual(["execute", "mock__add", "mock__echo", "search"]);
+  });
+
+  test("the request log records the sizes of a call", async () => {
+    const token = await setup();
+    const client = await connectClient(`${harness.url}/mcp/default?tools=full`, token);
+    await client.callTool({ name: "mock__echo", arguments: { message: "hi" } });
+    await client.close();
+    const call = harness.core.db
+      .select()
+      .from(requestLog)
+      .all()
+      .find((row) => row.tool === "mock__echo");
+    expect(call?.requestBytes).toBe(16);
+    expect(call?.responseBytes).toBeGreaterThan(20);
+  });
+});

@@ -338,7 +338,7 @@ async function loadToolCount() {
     return;
   }
   try {
-    toolCount.value = (await api.namespaces.tools(namespaceId, 1, 1, "")).enabledCount;
+    toolCount.value = (await api.namespaces.toolCount(namespaceId)).exposed;
   } catch {
     toolCount.value = null;
   }

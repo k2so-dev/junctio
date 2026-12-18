@@ -497,6 +497,29 @@ describe("namespaces api", () => {
     expect(response.status).toBe(400);
   });
 
+  test("counts only the tools an endpoint of the namespace exposes", async () => {
+    const alpha = await createStdioServer("alpha");
+    const beta = await createStdioServer("beta");
+    const namespace = await json<{ id: string }>(
+      await api("/v1/namespaces", { method: "POST", body: JSON.stringify({ name: "team" }) })
+    );
+    await api(`/v1/namespaces/${namespace.id}/servers`, {
+      method: "POST",
+      body: JSON.stringify({ serverId: alpha.id })
+    });
+    await api(`/v1/namespaces/${namespace.id}/servers`, {
+      method: "POST",
+      body: JSON.stringify({ serverId: beta.id, enabled: false })
+    });
+    await api(`/v1/namespaces/${namespace.id}/tools`, {
+      method: "PUT",
+      body: JSON.stringify({ serverId: alpha.id, toolName: "echo", enabled: false })
+    });
+
+    const count = await json<{ exposed: number }>(await api(`/v1/namespaces/${namespace.id}/tool-count`));
+    expect(count.exposed).toBe(2);
+  });
+
   test("lists namespace tools and stores overrides", async () => {
     const server = await createStdioServer("alpha");
     const namespace = await json<{ id: string }>(

@@ -1,6 +1,6 @@
 import { renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { AOT_PROGRAMS } from "../src/aot.ts";
+import { APP_DIR, type AotPrograms, aotPrograms } from "../src/aot.ts";
 
 const GATEWAY_DIR = join(import.meta.dir, "..");
 
@@ -30,17 +30,24 @@ async function compile(entry: string, assets: string[], outfile: string): Promis
   renameSync(staging, outfile);
 }
 
-export async function buildSandboxProgram(outfile: string = AOT_PROGRAMS.sandbox): Promise<void> {
+function programs(): AotPrograms {
+  const found = aotPrograms();
+  if (found === null)
+    throw new Error(`the sources under ${APP_DIR ?? GATEWAY_DIR} cannot be read to name the aot programs`);
+  return found;
+}
+
+export async function buildSandboxProgram(outfile: string = programs().sandbox): Promise<void> {
   const compact = join(GATEWAY_DIR, "src", "compact");
   const wasm = Bun.resolveSync("@jitl/quickjs-ng-wasmfile-release-sync/wasm", compact);
   await compile(join(compact, "sandbox-child.ts"), [wasm], outfile);
 }
 
-export async function buildGatewayProgram(outfile: string = AOT_PROGRAMS.gateway): Promise<void> {
+export async function buildGatewayProgram(outfile: string = programs().gateway): Promise<void> {
   await compile(join(GATEWAY_DIR, "src", "cli", "index.ts"), [join("src", "db", "migrations")], outfile);
 }
 
 if (import.meta.main) {
   await Promise.all([buildSandboxProgram(), buildGatewayProgram()]);
-  console.log(`aot programs written to ${AOT_PROGRAMS.gateway} and ${AOT_PROGRAMS.sandbox}`);
+  console.log(`aot programs written to ${programs().gateway} and ${programs().sandbox}`);
 }

@@ -101,10 +101,10 @@ jobs:
       - name: the aot sandbox program runs in the image
         run: |
           docker exec junctio bun -e '
-            const { AOT_PROGRAMS } = await import("/app/apps/gateway/src/aot.ts");
+            const { aotPrograms } = await import("/app/apps/gateway/src/aot.ts");
             const { Sandbox } = await import("/app/apps/gateway/src/compact/sandbox.ts");
             const { buildCatalog } = await import("/app/apps/gateway/src/compact/catalog.ts");
-            const sandbox = new Sandbox({ program: AOT_PROGRAMS.sandbox });
+            const sandbox = new Sandbox({ program: aotPrograms().sandbox });
             const outcome = await sandbox.run({ mode: "execute", code: "async () => 6 * 7", catalog: buildCatalog([], []) });
             sandbox.close();
             console.log(sandbox.runtime, JSON.stringify(outcome));

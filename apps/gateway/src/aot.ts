@@ -24,18 +24,24 @@ const GATEWAY_DIR =
 
 export const SANDBOX_SOURCE = join(GATEWAY_DIR, "src", "compact", "sandbox-child.ts");
 
-const SOURCE_FILES = ["package.json", "bun.lock", join("apps", "gateway", "package.json")];
-const SOURCE_DIRS = [join("apps", "gateway", "src")];
+const ROOT_FILES = ["package.json", "bun.lock", "bunfig.toml", "tsconfig.json", "tsconfig.base.json"];
+const WORKSPACE_FILES = ["package.json", "bunfig.toml", "tsconfig.json"];
 
 function sourcePaths(appDir: string): string[] {
   const packages = join(appDir, "packages");
-  const workspaces = existsSync(packages)
-    ? readdirSync(packages, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => join("packages", entry.name))
-    : [];
-  const files = [...SOURCE_FILES, ...workspaces.map((workspace) => join(workspace, "package.json"))];
-  for (const dir of [...SOURCE_DIRS, ...workspaces.map((workspace) => join(workspace, "src"))]) {
+  const workspaces = [
+    join("apps", "gateway"),
+    ...(existsSync(packages)
+      ? readdirSync(packages, { withFileTypes: true })
+          .filter((entry) => entry.isDirectory())
+          .map((entry) => join("packages", entry.name))
+      : [])
+  ];
+  const files = [
+    ...ROOT_FILES,
+    ...workspaces.flatMap((workspace) => WORKSPACE_FILES.map((file) => join(workspace, file)))
+  ];
+  for (const dir of workspaces.map((workspace) => join(workspace, "src"))) {
     if (!existsSync(join(appDir, dir))) continue;
     for (const entry of readdirSync(join(appDir, dir), { recursive: true, withFileTypes: true })) {
       if (entry.isFile()) files.push(relative(appDir, join(entry.parentPath, entry.name)));
@@ -54,14 +60,27 @@ export function sourceFingerprint(appDir: string): string {
   return hasher.digest("hex").slice(0, 12);
 }
 
-const SOURCES = APP_DIR === null ? "nosources" : sourceFingerprint(APP_DIR);
+export type AotPrograms = { gateway: string; sandbox: string };
 
-const BUILD = `${VERSION}-${Bun.version}-${Bun.revision.slice(0, 12)}-${SOURCES}`;
+export function programsFor(appDir: string | null): AotPrograms | null {
+  if (appDir === null) return null;
+  let sources: string;
+  try {
+    sources = sourceFingerprint(appDir);
+  } catch {
+    return null;
+  }
+  const build = `${VERSION}-${Bun.version}-${Bun.revision.slice(0, 12)}-${sources}`;
+  const dir = join(appDir, "apps", "gateway", "dist", "aot");
+  return { gateway: join(dir, `junctio-${build}.aot`), sandbox: join(dir, `sandbox-child-${build}.aot`) };
+}
 
-export const AOT_PROGRAMS = {
-  gateway: join(GATEWAY_DIR, "dist", "aot", `junctio-${BUILD}.aot`),
-  sandbox: join(GATEWAY_DIR, "dist", "aot", `sandbox-child-${BUILD}.aot`)
-};
+let programs: AotPrograms | null | undefined;
+
+export function aotPrograms(): AotPrograms | null {
+  if (programs === undefined) programs = programsFor(APP_DIR);
+  return programs;
+}
 
 export type HopContext = {
   mode: string | undefined;
@@ -70,7 +89,7 @@ export type HopContext = {
   execPath: string;
   cwd: string;
   appDir: string | null;
-  program: string;
+  program: string | null;
 };
 
 export type Hop = { command: string[] } | { skipped: string } | null;
@@ -86,12 +105,19 @@ export function gatewayHop(
     execPath: process.execPath,
     cwd: process.cwd(),
     appDir: APP_DIR,
-    program: AOT_PROGRAMS.gateway
+    get program() {
+      return aotPrograms()?.gateway ?? null;
+    }
   }
 ): Hop {
   if (context.mode !== "all" || context.runtime === "aot") return null;
   const dev = context.execArgv.find((flag) => DEV_FLAGS.includes(flag.split("=")[0] ?? flag));
   if (dev) return { skipped: `the gateway was started with ${dev}` };
+  if (context.program === null) {
+    return {
+      skipped: `the sources under ${context.appDir ?? "the install directory"} cannot be read to match a compiled gateway`
+    };
+  }
   if (!existsSync(context.program)) {
     return {
       skipped: `no compiled gateway for this version and these sources at ${context.program}, build it with bun run build:aot`

@@ -1,6 +1,6 @@
 import type { Subprocess } from "bun";
 import { existsSync } from "node:fs";
-import { AOT_PROGRAMS, SANDBOX_SOURCE, type AotMode, type Runtime } from "../aot.ts";
+import { aotPrograms, SANDBOX_SOURCE, type AotMode, type Runtime } from "../aot.ts";
 import type { Logger } from "../log.ts";
 import { catalogPayload, type Catalog } from "./catalog.ts";
 import {
@@ -114,11 +114,12 @@ export function childEnv(parent: Record<string, string | undefined> = process.en
   return env;
 }
 
-export function sandboxProgram(mode: AotMode, logger: Logger, path = AOT_PROGRAMS.sandbox): string | null {
+export function sandboxProgram(mode: AotMode, logger: Logger, path?: string): string | null {
   if (mode === "off") return null;
-  if (existsSync(path)) return path;
+  const program = path ?? aotPrograms()?.sandbox ?? null;
+  if (program !== null && existsSync(program)) return program;
   logger.warn("no aot sandbox program for this version and these sources, the sandbox runs on jit", {
-    path,
+    path: program,
     bun: `${Bun.version}+${Bun.revision}`,
     build: "bun run build:aot"
   });

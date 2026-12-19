@@ -4,7 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { buildGatewayProgram } from "../../scripts/build-aot.ts";
-import { AOT_PROGRAMS, APP_DIR, gatewayHop, type HopContext, sourceFingerprint, workspaceRoot } from "../../src/aot.ts";
+import {
+  APP_DIR,
+  aotPrograms,
+  gatewayHop,
+  type HopContext,
+  programsFor,
+  sourceFingerprint,
+  workspaceRoot
+} from "../../src/aot.ts";
 import { createCore, databaseFile } from "../../src/core.ts";
 import { VERSION } from "../../src/version.ts";
 import {
@@ -52,8 +60,18 @@ describe("the hop to the compiled gateway", () => {
 
   test("programs are named after the junctio version, the bun build and the sources", () => {
     const build = `${VERSION}-${Bun.version}-${Bun.revision.slice(0, 12)}-${sourceFingerprint(APP_DIR!)}`;
-    expect(AOT_PROGRAMS.gateway.endsWith(`/apps/gateway/dist/aot/junctio-${build}.aot`)).toBe(true);
-    expect(AOT_PROGRAMS.sandbox.endsWith(`/apps/gateway/dist/aot/sandbox-child-${build}.aot`)).toBe(true);
+    expect(aotPrograms()).toEqual({
+      gateway: join(APP_DIR!, "apps", "gateway", "dist", "aot", `junctio-${build}.aot`),
+      sandbox: join(APP_DIR!, "apps", "gateway", "dist", "aot", `sandbox-child-${build}.aot`)
+    });
+  });
+
+  test("no programs match when the sources cannot be read", () => {
+    const broken = join(dir, "broken");
+    mkdirSync(join(broken, "tsconfig.json"), { recursive: true });
+    writeFileSync(join(broken, "bun.lock"), "");
+    expect(programsFor(broken)).toBeNull();
+    expect(programsFor(null)).toBeNull();
   });
 
   test("a change to the sources or the lockfile changes the fingerprint", () => {
@@ -66,6 +84,7 @@ describe("the hop to the compiled gateway", () => {
     writeFileSync(source, "export const core = 1;");
     writeFileSync(schema, "export const schema = 1;");
     writeFileSync(join(install, "packages", "schema", "package.json"), "{}");
+    writeFileSync(join(install, "tsconfig.base.json"), "{}");
     const before = sourceFingerprint(install);
     expect(sourceFingerprint(install)).toBe(before);
 
@@ -94,11 +113,15 @@ describe("the hop to the compiled gateway", () => {
         () => writeFileSync(lock, "")
       ),
       changed(
+        () => writeFileSync(join(install, "tsconfig.base.json"), '{"compilerOptions":{}}'),
+        () => writeFileSync(join(install, "tsconfig.base.json"), "{}")
+      ),
+      changed(
         () => writeFileSync(join(install, "apps", "gateway", "src", "cli", "index.ts"), ""),
         () => rmSync(join(install, "apps", "gateway", "src", "cli", "index.ts"))
       )
     ]);
-    expect(seen.size).toBe(5);
+    expect(seen.size).toBe(6);
   });
 
   test("finds the install directory from below and nothing outside it", () => {
@@ -129,6 +152,7 @@ describe("the hop to the compiled gateway", () => {
     expect(reason({ execArgv: ["--watch"] })).toBe("the gateway was started with --watch");
     expect(reason({ execArgv: ["--smol", "--hot"] })).toBe("the gateway was started with --hot");
     expect(reason({ program: join(install, "missing.aot") })).toContain("build it with bun run build:aot");
+    expect(reason({ program: null })).toBe(`the sources under ${install} cannot be read to match a compiled gateway`);
     expect(reason({ cwd: outside })).toContain(`the working directory ${outside} is outside the install directory`);
     expect(reason({ appDir: null })).toContain("is outside the install directory");
   });

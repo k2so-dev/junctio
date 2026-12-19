@@ -57,6 +57,21 @@ describe("hybrid tool mode", () => {
     expect(await toolNames(token)).toEqual(["execute", "mock__add", "mock__echo", "search"]);
   });
 
+  test("a hybrid tools/list reads each server catalog once", async () => {
+    const { token } = await setup();
+    const client = await connectClient(`${harness.url}/mcp/default?tools=hybrid`, token);
+    const pool = harness.core.pool;
+    const original = pool.safeCatalog.bind(pool);
+    let reads = 0;
+    pool.safeCatalog = (serverId) => {
+      reads += 1;
+      return original(serverId);
+    };
+    await client.listTools();
+    await client.close();
+    expect(reads).toBe(1);
+  });
+
   test("the request log records the sizes of a call", async () => {
     const { token } = await setup();
     const client = await connectClient(`${harness.url}/mcp/default?tools=full`, token);

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import type { NamespaceToolCountDto } from "@junctio/schema";
 import { MOCK_STDIO, adminApi, startHarness, type Harness } from "../helpers.ts";
 
 let harness: Harness;
@@ -497,7 +498,7 @@ describe("namespaces api", () => {
     expect(response.status).toBe(400);
   });
 
-  test("counts only the tools an endpoint of the namespace exposes", async () => {
+  test("counts only the tools an endpoint of the namespace exposes, without starting a server", async () => {
     const alpha = await createStdioServer("alpha");
     const beta = await createStdioServer("beta");
     const namespace = await json<{ id: string }>(
@@ -516,8 +517,13 @@ describe("namespaces api", () => {
       body: JSON.stringify({ serverId: alpha.id, toolName: "echo", enabled: false })
     });
 
-    const count = await json<{ exposed: number }>(await api(`/v1/namespaces/${namespace.id}/tool-count`));
-    expect(count.exposed).toBe(2);
+    const cold = await json<NamespaceToolCountDto>(await api(`/v1/namespaces/${namespace.id}/tool-count`));
+    expect(cold).toEqual({ exposed: 0, complete: false });
+    expect(harness.core.pool.cachedCatalog(alpha.id)).toBeNull();
+
+    await api(`/v1/namespaces/${namespace.id}/tools`);
+    const warm = await json<NamespaceToolCountDto>(await api(`/v1/namespaces/${namespace.id}/tool-count`));
+    expect(warm).toEqual({ exposed: 2, complete: true });
   });
 
   test("lists namespace tools and stores overrides", async () => {

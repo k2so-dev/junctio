@@ -145,6 +145,18 @@ export class Aggregator {
     return this.exposeTools(namespaceId, await this.catalogs(namespaceId));
   }
 
+  cachedToolCount(namespaceId: string): { exposed: number; complete: boolean } {
+    const entries = this.members(namespaceId).map((member) => ({
+      member,
+      catalog: member.quarantined ? EMPTY_CATALOG : this.pool.cachedCatalog(member.serverId)
+    }));
+    const known = entries.map(({ member, catalog }) => ({ member, catalog: catalog ?? EMPTY_CATALOG }));
+    return {
+      exposed: this.exposeTools(namespaceId, known).length,
+      complete: entries.every(({ catalog }) => catalog !== null)
+    };
+  }
+
   private exposeTools(namespaceId: string, entries: Awaited<ReturnType<Aggregator["catalogs"]>>): AggregatedTool[] {
     const overrides = this.overrides(namespaceId);
     const separator = this.separator;

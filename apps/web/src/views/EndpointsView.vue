@@ -5,6 +5,7 @@ import type {
   EndpointDto,
   EndpointProtocolUsageDto,
   NamespaceDto,
+  NamespaceToolCountDto,
   ProtocolVersion,
   ToolMode
 } from "@junctio/schema";
@@ -61,7 +62,8 @@ const endpoints = ref<EndpointDto[]>([]);
 const namespaces = ref<NamespaceDto[]>([]);
 const keys = ref<ApiKeyDto[]>([]);
 const seen = ref<EndpointProtocolUsageDto[]>([]);
-const toolCount = ref<number | null>(null);
+const toolCount = ref<NamespaceToolCountDto | null>(null);
+let toolCountRequest = 0;
 const client = ref("claude-code");
 const kindPick = ref<AuthKind>("key");
 const keyPick = ref("");
@@ -213,11 +215,16 @@ const toolModeNote = computed(() => {
 });
 
 const toolCountNote = computed(() => {
-  const count = toolCount.value;
-  if (count === null) return null;
-  const listed = `The namespace exposes ${count} ${count === 1 ? "tool" : "tools"}.`;
+  if (!toolCount.value) return null;
+  const { exposed: count, complete } = toolCount.value;
+  if (!complete && count === 0) return null;
+  const tools = `${count} ${count === 1 ? "tool" : "tools"}`;
+  const listed = complete
+    ? `The namespace exposes ${tools}.`
+    : `The namespace exposes at least ${tools}; servers no client has reached yet are not counted.`;
   if (count < HYBRID_THRESHOLD) {
-    return current.value?.toolMode === "full" ? listed : `${listed} With this few, full is usually the cheapest.`;
+    if (!complete || current.value?.toolMode === "full") return listed;
+    return `${listed} With so few tools, full is usually the cheapest.`;
   }
   return current.value?.toolMode === "hybrid"
     ? listed
@@ -332,15 +339,15 @@ watch(
 );
 
 async function loadToolCount() {
+  const request = ++toolCountRequest;
   const namespaceId = current.value?.namespaceId;
-  if (!namespaceId) {
-    toolCount.value = null;
-    return;
-  }
+  toolCount.value = null;
+  if (!namespaceId) return;
   try {
-    toolCount.value = (await api.namespaces.toolCount(namespaceId)).exposed;
+    const count = await api.namespaces.toolCount(namespaceId);
+    if (request === toolCountRequest) toolCount.value = count;
   } catch {
-    toolCount.value = null;
+    if (request === toolCountRequest) toolCount.value = null;
   }
 }
 

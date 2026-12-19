@@ -140,10 +140,10 @@ export function createNamespacesApi(core: Core): Hono {
     return c.json({ instructions: instructions ?? null });
   });
 
-  app.get("/:id/tool-count", async (c) => {
+  app.get("/:id/tool-count", (c) => {
     const row = findNamespace(core, c.req.param("id"));
     if (!row) return notFound(c, "namespace");
-    const count: NamespaceToolCountDto = { exposed: (await core.aggregator.listTools(row.id)).length };
+    const count: NamespaceToolCountDto = core.aggregator.cachedToolCount(row.id);
     return c.json(count);
   });
 

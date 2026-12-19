@@ -62,6 +62,7 @@ describe("hybrid tool mode", () => {
     const client = await connectClient(`${harness.url}/mcp/default?tools=full`, token);
     await client.listTools();
     await client.callTool({ name: "mock__echo", arguments: { message: "hi" } });
+    await expect(client.callTool({ name: "nope__missing", arguments: { a: 1 } })).rejects.toThrow();
     await client.close();
     const listed = harness.core.db
       .select()
@@ -76,6 +77,14 @@ describe("hybrid tool mode", () => {
       .find((row) => row.tool === "mock__echo");
     expect(call?.requestBytes).toBe(16);
     expect(call?.responseBytes).toBeGreaterThan(20);
+    const failed = harness.core.db
+      .select()
+      .from(requestLog)
+      .all()
+      .find((row) => row.tool === "nope__missing");
+    expect(failed?.status).toBe("error");
+    expect(failed?.requestBytes).toBe(7);
+    expect(failed?.responseBytes).toBeNull();
   });
 
   test("tools that are no longer listed do not take hot slots", async () => {

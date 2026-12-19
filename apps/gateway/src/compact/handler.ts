@@ -131,7 +131,8 @@ export async function runCompactTool(
           protocol,
           durationMs: Date.now() - started,
           status: "error",
-          errorCode: error instanceof UpstreamError ? error.code : "upstream_error"
+          errorCode: error instanceof UpstreamError ? error.code : "upstream_error",
+          requestBytes: byteSize(input)
         });
         if (error instanceof UpstreamError && error.code === "unknown_tool") {
           throw new TypeError(`no tool named ${JSON.stringify(tool)}, search the catalog for the right name`);

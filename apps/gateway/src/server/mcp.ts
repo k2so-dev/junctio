@@ -187,6 +187,10 @@ async function buildServer(
       return result;
     } catch (error) {
       const code = error instanceof UpstreamError ? error.code : "upstream_error";
+      const soft =
+        error instanceof UpstreamError && SOFT_ERRORS.has(error.code)
+          ? { content: [{ type: "text" as const, text: error.message }], isError: true }
+          : undefined;
       recordRequest(core, {
         endpointId: endpoint.id,
         serverId: error instanceof UpstreamError ? error.serverId || null : null,
@@ -195,14 +199,14 @@ async function buildServer(
         protocol,
         durationMs: Date.now() - started,
         status: "error",
-        errorCode: code
+        errorCode: code,
+        requestBytes: byteSize(request.params.arguments),
+        responseBytes: byteSize(soft)
       });
       if (error instanceof UpstreamError && error.code === "unknown_tool") {
         throw new ProtocolError(ProtocolErrorCode.InvalidParams, error.message);
       }
-      if (error instanceof UpstreamError && SOFT_ERRORS.has(error.code)) {
-        return { content: [{ type: "text" as const, text: error.message }], isError: true };
-      }
+      if (soft) return soft;
       throw error;
     }
   });

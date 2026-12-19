@@ -10,6 +10,7 @@ const KNOWN_KEYS = [
   "JUNCTIO_DATA_DIR",
   "JUNCTIO_DOCKER_SOCKET",
   "JUNCTIO_TRUST_PROXY",
+  "JUNCTIO_AOT",
   "PORT",
   "HOST",
   "LOG_LEVEL"
@@ -24,6 +25,7 @@ const EnvSchema = z.object({
   JUNCTIO_DATA_DIR: z.string().default("./data"),
   JUNCTIO_DOCKER_SOCKET: z.string().default("/var/run/docker.sock"),
   JUNCTIO_TRUST_PROXY: z.enum(["true", "false"]).default("false"),
+  JUNCTIO_AOT: z.enum(["off", "sandbox"]).default("off"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   HOST: z.string().default("0.0.0.0"),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info")
@@ -47,6 +49,7 @@ export type Config = {
   dataDir: string;
   dockerSocket: string;
   trustProxy: boolean;
+  aot: "off" | "sandbox";
   port: number;
   host: string;
   logLevel: "debug" | "info" | "warn" | "error";
@@ -72,6 +75,7 @@ export function loadConfig(env: Record<string, string | undefined> = Bun.env): C
     dataDir: e.JUNCTIO_DATA_DIR,
     dockerSocket: e.JUNCTIO_DOCKER_SOCKET,
     trustProxy: e.JUNCTIO_TRUST_PROXY === "true",
+    aot: e.JUNCTIO_AOT,
     port: e.PORT,
     host: e.HOST,
     logLevel: e.LOG_LEVEL,

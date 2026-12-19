@@ -27,6 +27,18 @@ COPY --from=deps /app/packages/schema/node_modules packages/schema/node_modules
 COPY . .
 RUN bun run build:web
 
+FROM bun AS aot
+WORKDIR /app
+COPY --from=deps /app/node_modules node_modules
+COPY --from=deps /app/apps/gateway/node_modules apps/gateway/node_modules
+COPY --from=deps /app/packages/schema/node_modules packages/schema/node_modules
+COPY package.json bun.lock tsconfig.base.json ./
+COPY packages packages
+COPY apps/gateway/package.json apps/gateway/tsconfig.json apps/gateway/
+COPY apps/gateway/src apps/gateway/src
+COPY apps/gateway/scripts apps/gateway/scripts
+RUN DO_NOT_TRACK=1 bun run build:aot
+
 FROM bun AS runtime-deps
 WORKDIR /app
 COPY package.json bun.lock ./
@@ -69,6 +81,7 @@ COPY --chown=junctio:junctio apps/gateway/package.json apps/gateway/tsconfig.jso
 COPY --chown=junctio:junctio apps/gateway/src apps/gateway/src
 COPY --chown=junctio:junctio apps/web/package.json apps/web/
 COPY --from=web --chown=junctio:junctio /app/apps/web/dist apps/web/dist
+COPY --from=aot --chown=junctio:junctio /app/apps/gateway/dist/aot apps/gateway/dist/aot
 
 ENV NODE_ENV=production \
     DO_NOT_TRACK=1 \

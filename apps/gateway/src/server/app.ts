@@ -87,7 +87,8 @@ export function buildHealth(core: Core): HealthDto {
       vulnerable,
       quarantined,
       errors: auditErrors
-    }
+    },
+    sandbox: core.sandbox.runtime
   };
 }
 

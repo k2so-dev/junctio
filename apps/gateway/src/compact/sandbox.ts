@@ -1,4 +1,6 @@
 import type { Subprocess } from "bun";
+import { existsSync } from "node:fs";
+import type { Logger } from "../log.ts";
 import { catalogPayload, type Catalog } from "./catalog.ts";
 import {
   CATALOG_ADVICE,
@@ -9,6 +11,7 @@ import {
 } from "./protocol.ts";
 
 const CHILD = new URL("./sandbox-child.ts", import.meta.url).pathname;
+export const AOT_PROGRAM = new URL("../../dist/aot/sandbox-child.aot", import.meta.url).pathname;
 const STDERR_LIMIT = 4_000;
 
 export type SandboxLimits = {
@@ -94,19 +97,39 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export type SandboxOptions = { maxRuns?: number; maxQueued?: number; limits?: Partial<SandboxLimits> };
+export type SandboxOptions = {
+  maxRuns?: number;
+  maxQueued?: number;
+  limits?: Partial<SandboxLimits>;
+  program?: string | null;
+};
+
+export type SandboxRuntime = "jit" | "aot";
+
+export function sandboxProgram(mode: "off" | "sandbox", logger: Logger, path = AOT_PROGRAM): string | null {
+  if (mode === "off") return null;
+  if (existsSync(path)) return path;
+  logger.warn("aot sandbox program not found, the sandbox runs on jit", { path, build: "bun run build:aot" });
+  return null;
+}
 
 export class Sandbox {
   private readonly runs: Gate;
   private readonly maxQueued: number;
   private readonly limits: SandboxLimits;
+  private readonly command: string[];
   private readonly active = new Set<() => void>();
   private closed = false;
+  readonly runtime: SandboxRuntime;
 
   constructor(options: SandboxOptions = {}) {
     this.runs = new Gate(options.maxRuns ?? 8);
     this.maxQueued = options.maxQueued ?? 32;
     this.limits = { ...DEFAULT_LIMITS, ...options.limits };
+    this.runtime = options.program ? "aot" : "jit";
+    this.command = options.program
+      ? [process.execPath, "--aot-program-file", options.program]
+      : [process.execPath, "--smol", CHILD];
   }
 
   get defaults(): SandboxLimits {
@@ -276,7 +299,7 @@ export class Sandbox {
       };
 
       try {
-        child = Bun.spawn([process.execPath, "--smol", CHILD], {
+        child = Bun.spawn(this.command, {
           stdin: "ignore",
           stdout: "ignore",
           stderr: "pipe",

@@ -12,7 +12,8 @@
     "start": "bun src/cli/index.ts serve",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "build:aot": "bun scripts/build-aot.ts"
   },
   "dependencies": {
     "@hono/mcp": "0.3.5",

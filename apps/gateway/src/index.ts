@@ -21,6 +21,7 @@ export async function serve(): Promise<void> {
   const core = createCore({ config });
   core.logger.info("starting junctio", {
     version: config.version,
+    sandbox: core.sandbox.runtime,
     database: databaseFile(config),
     baseUrl: config.baseUrl
   });

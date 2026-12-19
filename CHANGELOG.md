@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-19
+
 ### Added
 
 - **A third tool mode, hybrid, lists the tools an endpoint calls most next to `search` and `execute`, so a namespace with many tools costs a fraction of full mode without a lookup for the usual ones.** The listed tools are the 15 with the most successful calls over the last 30 days in the endpoint's request log, among the tools the namespace exposes now; every other tool stays reachable through the catalog. A new endpoint starts like compact and fills the list as it is used. Pick it on the endpoint page, as `toolMode: "hybrid"` in the API and the management server, as the default for new endpoints in Settings, or per client with `?tools=hybrid`. The endpoint page now shows how many tools the namespace exposes, from the new `GET /v1/namespaces/:id/tool-count`, and suggests hybrid from 50 tools up; the count reads the catalogs of servers already running and never starts one. See [Tool modes](docs/tool-modes.md).
@@ -161,7 +163,8 @@ First public release.
 
 - The plaintext `servers.env` column and its backfill. Server environments have been stored encrypted for several releases.
 
-[Unreleased]: https://github.com/k2so-dev/junctio/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/k2so-dev/junctio/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/k2so-dev/junctio/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/k2so-dev/junctio/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/k2so-dev/junctio/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/k2so-dev/junctio/compare/v0.3.0...v0.3.1

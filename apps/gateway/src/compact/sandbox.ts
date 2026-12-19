@@ -117,7 +117,7 @@ export function childEnv(parent: Record<string, string | undefined> = process.en
 export function sandboxProgram(mode: AotMode, logger: Logger, path = AOT_PROGRAMS.sandbox): string | null {
   if (mode === "off") return null;
   if (existsSync(path)) return path;
-  logger.warn("no aot sandbox program for this bun build, the sandbox runs on jit", {
+  logger.warn("no aot sandbox program for this version and these sources, the sandbox runs on jit", {
     path,
     bun: `${Bun.version}+${Bun.revision}`,
     build: "bun run build:aot"

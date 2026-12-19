@@ -125,7 +125,7 @@ describe("aot sandbox", () => {
     expect(sandboxProgram("all", logger, program)).toBe(program);
     expect(warnings).toEqual([]);
     expect(sandboxProgram("sandbox", logger, join(dir, "missing.aot"))).toBeNull();
-    expect(warnings).toEqual(["no aot sandbox program for this bun build, the sandbox runs on jit"]);
+    expect(warnings).toEqual(["no aot sandbox program for this version and these sources, the sandbox runs on jit"]);
   });
 
   test("the child gets only the temp dir and the telemetry opt-out from the gateway", () => {

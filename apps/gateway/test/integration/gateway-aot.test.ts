@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { buildGatewayProgram } from "../../scripts/build-aot.ts";
-import { AOT_PROGRAMS, APP_DIR, gatewayHop, type HopContext, workspaceRoot } from "../../src/aot.ts";
+import { AOT_PROGRAMS, APP_DIR, gatewayHop, type HopContext, sourceFingerprint, workspaceRoot } from "../../src/aot.ts";
 import { createCore, databaseFile } from "../../src/core.ts";
 import { VERSION } from "../../src/version.ts";
 import {
@@ -50,10 +50,55 @@ describe("the hop to the compiled gateway", () => {
     ...overrides
   });
 
-  test("programs are named after the junctio version and the bun build", () => {
-    const build = `${VERSION}-${Bun.version}-${Bun.revision.slice(0, 12)}`;
+  test("programs are named after the junctio version, the bun build and the sources", () => {
+    const build = `${VERSION}-${Bun.version}-${Bun.revision.slice(0, 12)}-${sourceFingerprint(APP_DIR!)}`;
     expect(AOT_PROGRAMS.gateway.endsWith(`/apps/gateway/dist/aot/junctio-${build}.aot`)).toBe(true);
     expect(AOT_PROGRAMS.sandbox.endsWith(`/apps/gateway/dist/aot/sandbox-child-${build}.aot`)).toBe(true);
+  });
+
+  test("a change to the sources or the lockfile changes the fingerprint", () => {
+    const source = join(install, "apps", "gateway", "src", "core.ts");
+    const schema = join(install, "packages", "schema", "src", "index.ts");
+    const lock = join(install, "bun.lock");
+    mkdirSync(join(install, "apps", "gateway", "src", "cli"), { recursive: true });
+    mkdirSync(join(install, "packages", "schema", "src"), { recursive: true });
+    mkdirSync(join(install, "apps", "gateway", "dist"), { recursive: true });
+    writeFileSync(source, "export const core = 1;");
+    writeFileSync(schema, "export const schema = 1;");
+    writeFileSync(join(install, "packages", "schema", "package.json"), "{}");
+    const before = sourceFingerprint(install);
+    expect(sourceFingerprint(install)).toBe(before);
+
+    writeFileSync(join(install, "apps", "gateway", "dist", "notes.txt"), "built");
+    expect(sourceFingerprint(install)).toBe(before);
+
+    const changed = (edit: () => void, undo: () => void) => {
+      edit();
+      const after = sourceFingerprint(install);
+      undo();
+      expect(sourceFingerprint(install)).toBe(before);
+      return after;
+    };
+    const seen = new Set([
+      before,
+      changed(
+        () => writeFileSync(source, "export const core = 2;"),
+        () => writeFileSync(source, "export const core = 1;")
+      ),
+      changed(
+        () => writeFileSync(schema, "export const schema = 2;"),
+        () => writeFileSync(schema, "export const schema = 1;")
+      ),
+      changed(
+        () => writeFileSync(lock, "{}"),
+        () => writeFileSync(lock, "")
+      ),
+      changed(
+        () => writeFileSync(join(install, "apps", "gateway", "src", "cli", "index.ts"), ""),
+        () => rmSync(join(install, "apps", "gateway", "src", "cli", "index.ts"))
+      )
+    ]);
+    expect(seen.size).toBe(5);
   });
 
   test("finds the install directory from below and nothing outside it", () => {

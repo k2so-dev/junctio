@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildSandboxProgram } from "../../scripts/build-aot.ts";
 import { buildCatalog } from "../../src/compact/catalog.ts";
-import { Sandbox, sandboxProgram, type SandboxRequest } from "../../src/compact/sandbox.ts";
+import { AOT_PROGRAM, childEnv, Sandbox, sandboxProgram, type SandboxRequest } from "../../src/compact/sandbox.ts";
 import type { Logger } from "../../src/log.ts";
 import { startHarness } from "../helpers.ts";
 
@@ -124,7 +124,18 @@ describe("aot sandbox", () => {
     expect(sandboxProgram("sandbox", logger, program)).toBe(program);
     expect(warnings).toEqual([]);
     expect(sandboxProgram("sandbox", logger, join(dir, "missing.aot"))).toBeNull();
-    expect(warnings).toEqual(["aot sandbox program not found, the sandbox runs on jit"]);
+    expect(warnings).toEqual(["no aot sandbox program for this bun version, the sandbox runs on jit"]);
+  });
+
+  test("the program is looked up for the running bun version, so a stale build is not used", () => {
+    expect(AOT_PROGRAM.endsWith(`/dist/aot/sandbox-child-${Bun.version}.aot`)).toBe(true);
+  });
+
+  test("the child gets only the temp dir and the telemetry opt-out from the gateway", () => {
+    expect(childEnv({ TMPDIR: "/cache/tmp", DO_NOT_TRACK: "1", JUNCTIO_SECRET: "leak", PATH: "/bin" })).toEqual({
+      TMPDIR: "/cache/tmp",
+      DO_NOT_TRACK: "1"
+    });
   });
 
   test("health reports the sandbox runtime", async () => {

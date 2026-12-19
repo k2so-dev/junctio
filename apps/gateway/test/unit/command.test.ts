@@ -57,6 +57,17 @@ describe("buildChildEnv", () => {
     const env = buildChildEnv({ env: {}, path: "/bin", home: "/home/x" });
     expect(Object.keys(env)).not.toContain("PWD");
   });
+
+  test("passes the telemetry opt-out of the gateway on", () => {
+    const previous = Bun.env.DO_NOT_TRACK;
+    Bun.env.DO_NOT_TRACK = "1";
+    try {
+      expect(buildChildEnv({ env: {}, path: "/bin", home: "/home/x" }).DO_NOT_TRACK).toBe("1");
+    } finally {
+      if (previous === undefined) delete Bun.env.DO_NOT_TRACK;
+      else Bun.env.DO_NOT_TRACK = previous;
+    }
+  });
 });
 
 describe("child environment of an audited runtime", () => {

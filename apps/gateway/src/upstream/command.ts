@@ -64,7 +64,8 @@ export function buildChildEnv(options: ChildEnvOptions): Record<string, string> 
     "UV_PYTHON_INSTALL_DIR",
     "XDG_CACHE_HOME",
     "XDG_DATA_HOME",
-    "TMPDIR"
+    "TMPDIR",
+    "DO_NOT_TRACK"
   ];
   for (const key of passthrough) {
     const value = Bun.env[key];

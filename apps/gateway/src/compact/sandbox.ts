@@ -11,7 +11,7 @@ import {
 } from "./protocol.ts";
 
 const CHILD = new URL("./sandbox-child.ts", import.meta.url).pathname;
-export const AOT_PROGRAM = new URL("../../dist/aot/sandbox-child.aot", import.meta.url).pathname;
+export const AOT_PROGRAM = new URL(`../../dist/aot/sandbox-child-${Bun.version}.aot`, import.meta.url).pathname;
 const STDERR_LIMIT = 4_000;
 
 export type SandboxLimits = {
@@ -106,10 +106,25 @@ export type SandboxOptions = {
 
 export type SandboxRuntime = "jit" | "aot";
 
+const CHILD_ENV_KEYS = ["TMPDIR", "DO_NOT_TRACK"] as const;
+
+export function childEnv(parent: Record<string, string | undefined> = process.env): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const key of CHILD_ENV_KEYS) {
+    const value = parent[key];
+    if (value) env[key] = value;
+  }
+  return env;
+}
+
 export function sandboxProgram(mode: "off" | "sandbox", logger: Logger, path = AOT_PROGRAM): string | null {
   if (mode === "off") return null;
   if (existsSync(path)) return path;
-  logger.warn("aot sandbox program not found, the sandbox runs on jit", { path, build: "bun run build:aot" });
+  logger.warn("no aot sandbox program for this bun version, the sandbox runs on jit", {
+    path,
+    bun: Bun.version,
+    build: "bun run build:aot"
+  });
   return null;
 }
 
@@ -303,7 +318,7 @@ export class Sandbox {
           stdin: "ignore",
           stdout: "ignore",
           stderr: "pipe",
-          env: { ...(process.env.TMPDIR ? { TMPDIR: process.env.TMPDIR } : {}) },
+          env: childEnv(),
           ipc: (message) => onMessage(message as ChildMessage),
           serialization: "json"
         });

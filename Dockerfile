@@ -1,4 +1,4 @@
-ARG BUN_VERSION=1.4.5
+ARG BUN_VERSION=1.5.0
 ARG NODE_VERSION=22.24.0
 ARG UV_VERSION=0.14.0
 ARG NPM_VERSION=12.2.3
@@ -71,6 +71,7 @@ COPY --chown=junctio:junctio apps/web/package.json apps/web/
 COPY --from=web --chown=junctio:junctio /app/apps/web/dist apps/web/dist
 
 ENV NODE_ENV=production \
+    DO_NOT_TRACK=1 \
     HOME=/home/junctio \
     JUNCTIO_DATA_DIR=/data \
     JUNCTIO_PUBLIC_DIR=/app/apps/web/dist \

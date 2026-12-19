@@ -124,11 +124,11 @@ describe("aot sandbox", () => {
     expect(sandboxProgram("sandbox", logger, program)).toBe(program);
     expect(warnings).toEqual([]);
     expect(sandboxProgram("sandbox", logger, join(dir, "missing.aot"))).toBeNull();
-    expect(warnings).toEqual(["no aot sandbox program for this bun version, the sandbox runs on jit"]);
+    expect(warnings).toEqual(["no aot sandbox program for this bun build, the sandbox runs on jit"]);
   });
 
-  test("the program is looked up for the running bun version, so a stale build is not used", () => {
-    expect(AOT_PROGRAM.endsWith(`/dist/aot/sandbox-child-${Bun.version}.aot`)).toBe(true);
+  test("the program is looked up for the running bun build, so a stale build is not used", () => {
+    expect(AOT_PROGRAM.endsWith(`/dist/aot/sandbox-child-${Bun.version}-${Bun.revision.slice(0, 12)}.aot`)).toBe(true);
   });
 
   test("the child gets only the temp dir and the telemetry opt-out from the gateway", () => {

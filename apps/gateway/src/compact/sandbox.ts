@@ -11,7 +11,10 @@ import {
 } from "./protocol.ts";
 
 const CHILD = new URL("./sandbox-child.ts", import.meta.url).pathname;
-export const AOT_PROGRAM = new URL(`../../dist/aot/sandbox-child-${Bun.version}.aot`, import.meta.url).pathname;
+export const AOT_PROGRAM = new URL(
+  `../../dist/aot/sandbox-child-${Bun.version}-${Bun.revision.slice(0, 12)}.aot`,
+  import.meta.url
+).pathname;
 const STDERR_LIMIT = 4_000;
 
 export type SandboxLimits = {
@@ -120,9 +123,9 @@ export function childEnv(parent: Record<string, string | undefined> = process.en
 export function sandboxProgram(mode: "off" | "sandbox", logger: Logger, path = AOT_PROGRAM): string | null {
   if (mode === "off") return null;
   if (existsSync(path)) return path;
-  logger.warn("no aot sandbox program for this bun version, the sandbox runs on jit", {
+  logger.warn("no aot sandbox program for this bun build, the sandbox runs on jit", {
     path,
-    bun: Bun.version,
+    bun: `${Bun.version}+${Bun.revision}`,
     build: "bun run build:aot"
   });
   return null;

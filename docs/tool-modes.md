@@ -184,11 +184,18 @@ A loop that never ends is interrupted inside the interpreter and the process is 
 
 Every run loads the catalog afresh, so its size sets the floor of a run's time: about 60 ms with 500 tools, 0.35 s with 5,000 and 0.65 s with 10,000. The first `find` of a run builds its index, which adds about as much again on large catalogs. An endpoint whose catalog is over the limit refuses search and execute with a message that says so; hide tools in the namespace or split the servers across endpoints.
 
-### Compiled sandbox
+### Compiled runtime
 
-`JUNCTIO_AOT=sandbox` runs the child process as a program compiled ahead of time by `bun compile` instead of on Bun's JIT. The code, the limits and QuickJS stay the same; only the process that hosts them starts faster and takes less memory. On a 200-tool catalog an `execute` run takes about 11 ms instead of 33 ms; on 2,000 tools 39 ms instead of 68 ms, and a `search` 78 ms instead of 113 ms. A run peaks at about 34 MiB instead of 60 MiB.
+`JUNCTIO_AOT` picks what runs as a program compiled ahead of time by `bun compile` instead of on Bun's JIT. The code, the limits and QuickJS stay the same; only the processes start faster and take less memory.
 
-The image ships the compiled program and runs on JIT unless the variable is set, because the compiler is new. `/health` and the `starting junctio` log line report the runtime as `sandbox: "jit"` or `"aot"`. When the variable asks for `aot` and the program is missing, the gateway logs a warning and stays on JIT. A gateway run from source builds the program with `bun run build:aot`, into `apps/gateway/dist/aot/`. The program only runs on the Bun build that compiled it, so its file name carries that build's version and revision: after a Bun upgrade the gateway finds no program for the new build, warns and runs on JIT until you build it again.
+- `sandbox` compiles the child process that runs search and execute code. On a 200-tool catalog an `execute` run takes about 11 ms instead of 33 ms; on 2,000 tools 39 ms instead of 68 ms, and a `search` 78 ms instead of 113 ms. A run peaks at about 34 MiB instead of 60 MiB.
+- `all` compiles the gateway as well. It starts in about 100 ms instead of 200 ms, idles at about 48 MiB instead of 74 MiB and stays near 62 MiB instead of 123 MiB under load; a tool call takes as long as before.
+
+The image ships both programs and runs on JIT unless the variable is set, because the compiler is new. `/health` and the `starting junctio` log line report `runtime` for the gateway and `sandbox` for the sandbox, each `"jit"` or `"aot"`.
+
+With `all`, the gateway starts as usual and then replaces its own process with the compiled program, keeping the process id, the environment and the working directory. It stays on JIT and logs a warning with the reason when there is no program for the running build, when it was started with `--watch` or `--hot`, or when the working directory is outside the install directory: the compiled gateway finds the sandbox and its own lockfile from the working directory, and the image always starts in `/app`. With `sandbox`, a missing program keeps the sandbox on JIT with a warning.
+
+A gateway run from source builds both programs with `bun run build:aot`, into `apps/gateway/dist/aot/`. A program only runs on the Bun build that compiled it and only matches the sources it was compiled from, so its file name carries the Junctio version and the Bun version and revision: after an upgrade of either the gateway finds no program, warns and runs on JIT until you build again. Changing the sources without a version bump needs a rebuild by hand.
 
 ## Approvals
 

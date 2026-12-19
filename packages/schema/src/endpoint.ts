@@ -4,7 +4,7 @@ export const endpointAuthModes = ["none", "api_key", "oauth", "any"] as const;
 export const EndpointAuthMode = z.enum(endpointAuthModes);
 export type EndpointAuthMode = z.infer<typeof EndpointAuthMode>;
 
-export const toolModes = ["compact", "full"] as const;
+export const toolModes = ["compact", "full", "hybrid"] as const;
 export const ToolMode = z.enum(toolModes);
 export type ToolMode = z.infer<typeof ToolMode>;
 

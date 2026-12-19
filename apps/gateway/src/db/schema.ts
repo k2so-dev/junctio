@@ -122,7 +122,7 @@ export const endpoints = sqliteTable("endpoints", {
     .default("api_key"),
   protocolMin: text("protocol_min").notNull().default("2026-07-28"),
   rateLimit: text("rate_limit", { mode: "json" }).$type<{ perMinute: number }>().notNull().default({ perMinute: 0 }),
-  toolMode: text("tool_mode", { enum: ["compact", "full"] })
+  toolMode: text("tool_mode", { enum: ["compact", "full", "hybrid"] })
     .notNull()
     .default("compact"),
   enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
@@ -253,7 +253,9 @@ export const requestLog = sqliteTable(
     protocol: text("protocol"),
     durationMs: integer("duration_ms").notNull(),
     status: text("status", { enum: ["ok", "error"] }).notNull(),
-    errorCode: text("error_code")
+    errorCode: text("error_code"),
+    requestBytes: integer("request_bytes"),
+    responseBytes: integer("response_bytes")
   },
   (t) => [index("request_log_ts_idx").on(t.ts), index("request_log_endpoint_idx").on(t.endpointId)]
 );

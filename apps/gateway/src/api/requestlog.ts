@@ -55,7 +55,9 @@ export function createRequestLogApi(core: Core): Hono {
       protocol: row.protocol,
       durationMs: row.durationMs,
       status: row.status,
-      errorCode: row.errorCode
+      errorCode: row.errorCode,
+      requestBytes: row.requestBytes,
+      responseBytes: row.responseBytes
     }));
     return c.json(items);
   });

@@ -51,6 +51,12 @@ export const NamespaceInstructionsDto = z.object({
 });
 export type NamespaceInstructionsDto = z.infer<typeof NamespaceInstructionsDto>;
 
+export const NamespaceToolCountDto = z.object({
+  exposed: z.number().int(),
+  complete: z.boolean()
+});
+export type NamespaceToolCountDto = z.infer<typeof NamespaceToolCountDto>;
+
 export const NamespaceDto = z.object({
   id: z.string(),
   name: z.string(),

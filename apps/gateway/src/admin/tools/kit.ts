@@ -2,7 +2,7 @@ import type { Hono } from "hono";
 import type { CallToolResult, McpServer, ToolAnnotations } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { Core } from "../../core.ts";
-import { recordRequest } from "../../server/requestlog.ts";
+import { byteSize, recordRequest } from "../../server/requestlog.ts";
 import { failure } from "../call.ts";
 
 export type AdminApis = {
@@ -67,11 +67,14 @@ export function defineTool<T extends z.ZodType>(
         protocol: null,
         durationMs: Date.now() - started,
         status: result.isError ? "error" : "ok",
-        errorCode: result.isError ? "tool_error" : null
+        errorCode: result.isError ? "tool_error" : null,
+        requestBytes: byteSize(input),
+        responseBytes: byteSize(result)
       });
       return result;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      const result = failure(message);
       recordRequest(deps.core, {
         endpointId: null,
         serverId: null,
@@ -80,10 +83,12 @@ export function defineTool<T extends z.ZodType>(
         protocol: null,
         durationMs: Date.now() - started,
         status: "error",
-        errorCode: "tool_error"
+        errorCode: "tool_error",
+        requestBytes: byteSize(input),
+        responseBytes: byteSize(result)
       });
       deps.core.logger.error("admin tool failed", { tool: name, error: message });
-      return failure(message);
+      return result;
     }
   };
 

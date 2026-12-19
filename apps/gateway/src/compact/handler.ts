@@ -1,7 +1,7 @@
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import type { Core } from "../core.ts";
 import type { EndpointRow } from "../db/schema.ts";
-import { recordRequest } from "../server/requestlog.ts";
+import { byteSize, recordRequest } from "../server/requestlog.ts";
 import { UpstreamError } from "../upstream/types.ts";
 import { buildCatalog, type Catalog } from "./catalog.ts";
 import { EXECUTE_TOOL, SEARCH_TOOL } from "./describe.ts";
@@ -116,7 +116,9 @@ export async function runCompactTool(
           protocol,
           durationMs: Date.now() - started,
           status: result.isError ? "error" : "ok",
-          errorCode: result.isError ? "tool_error" : null
+          errorCode: result.isError ? "tool_error" : null,
+          requestBytes: byteSize(input),
+          responseBytes: byteSize(result)
         });
         return sandboxValue(result, attachments);
       } catch (error) {
@@ -129,7 +131,8 @@ export async function runCompactTool(
           protocol,
           durationMs: Date.now() - started,
           status: "error",
-          errorCode: error instanceof UpstreamError ? error.code : "upstream_error"
+          errorCode: error instanceof UpstreamError ? error.code : "upstream_error",
+          requestBytes: byteSize(input)
         });
         if (error instanceof UpstreamError && error.code === "unknown_tool") {
           throw new TypeError(`no tool named ${JSON.stringify(tool)}, search the catalog for the right name`);
@@ -141,6 +144,7 @@ export async function runCompactTool(
     }
   });
 
+  const response = outcome.ok ? successResult(outcome.value, outcome.logs, attachments) : failureResult(outcome);
   recordRequest(core, {
     endpointId: endpoint.id,
     serverId: null,
@@ -149,16 +153,20 @@ export async function runCompactTool(
     protocol,
     durationMs: outcome.durationMs,
     status: outcome.ok ? "ok" : "error",
-    errorCode: outcome.ok ? null : FAILURE_CODES[outcome.kind]
+    errorCode: outcome.ok ? null : FAILURE_CODES[outcome.kind],
+    requestBytes: byteSize(code),
+    responseBytes: byteSize(response)
   });
+  return response;
+}
 
-  if (!outcome.ok) return failureResult(outcome);
-  const { text, truncated } = render(outcome.value);
+function successResult(value: unknown, logs: Parameters<typeof logBlock>[0], attachments: Attachments): CallToolResult {
+  const { text, truncated } = render(value);
   return {
     content: [
       { type: "text", text: truncated ? `${text}\n\n${TRUNCATION_NOTE}` : text },
-      ...logBlock(outcome.logs),
-      ...attachments.referencedBy(outcome.value)
+      ...logBlock(logs),
+      ...attachments.referencedBy(value)
     ]
   };
 }

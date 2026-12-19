@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { ToolMode } from "@junctio/schema";
+import { ToolMode } from "@junctio/schema";
 import type { Db } from "./index.ts";
 import { settings } from "./schema.ts";
 import { newCipherSalt, randomId } from "../crypto.ts";
@@ -52,7 +52,8 @@ export function setSetting(db: Db, key: SettingKey, value: string): void {
 }
 
 export function defaultToolMode(db: Db): ToolMode {
-  return getSetting(db, "default_tool_mode") === "full" ? "full" : "compact";
+  const parsed = ToolMode.safeParse(getSetting(db, "default_tool_mode"));
+  return parsed.success ? parsed.data : "compact";
 }
 
 export function cipherSalt(db: Db): Uint8Array {

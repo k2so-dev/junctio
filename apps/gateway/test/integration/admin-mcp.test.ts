@@ -272,10 +272,13 @@ describe("management mcp tools", () => {
     expect(listed?.endpointId).toBeNull();
     expect(listed?.method).toBe("tools/call");
     expect(listed?.status).toBe("ok");
+    expect(listed?.responseBytes).toBeGreaterThan(0);
 
     const failed = rows.find((row) => row.tool === "get_server");
     expect(failed?.status).toBe("error");
     expect(failed?.errorCode).toBe("tool_error");
+    expect(failed?.requestBytes).toBe(45);
+    expect(failed?.responseBytes).toBeGreaterThan(0);
   });
 
   test("exposes the gateway state as resources", async () => {

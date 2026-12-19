@@ -12,7 +12,15 @@ export type RequestRecord = {
   durationMs: number;
   status: "ok" | "error";
   errorCode: string | null;
+  requestBytes?: number | null;
+  responseBytes?: number | null;
 };
+
+export function byteSize(value: unknown): number | null {
+  if (value === undefined) return null;
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  return text === undefined ? null : Buffer.byteLength(text);
+}
 
 export function recordRequest(core: Core, record: RequestRecord): void {
   try {

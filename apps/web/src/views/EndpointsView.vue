@@ -5,6 +5,7 @@ import type {
   EndpointDto,
   EndpointProtocolUsageDto,
   NamespaceDto,
+  NamespaceToolCountDto,
   ProtocolVersion,
   ToolMode
 } from "@junctio/schema";
@@ -61,6 +62,8 @@ const endpoints = ref<EndpointDto[]>([]);
 const namespaces = ref<NamespaceDto[]>([]);
 const keys = ref<ApiKeyDto[]>([]);
 const seen = ref<EndpointProtocolUsageDto[]>([]);
+const toolCount = ref<NamespaceToolCountDto | null>(null);
+let toolCountRequest = 0;
 const client = ref("claude-code");
 const kindPick = ref<AuthKind>("key");
 const keyPick = ref("");
@@ -99,8 +102,15 @@ const TOOL_MODES: { value: ToolMode; label: string; hint: string }[] = [
     value: "full",
     label: "Full",
     hint: "Every tool of every server is listed. For clients that load tools lazily on their own."
+  },
+  {
+    value: "hybrid",
+    label: "Hybrid",
+    hint: "The tools this endpoint calls most are listed, the rest stay behind search and execute."
   }
 ];
+
+const HYBRID_THRESHOLD = 50;
 
 const KINDS: { value: AuthKind; label: string }[] = [
   { value: "key", label: "API key" },
@@ -200,8 +210,25 @@ const kindNote = computed(() => {
 const toolModeNote = computed(() => {
   const mode = current.value?.toolMode;
   if (!mode) return "";
-  const other = mode === "compact" ? "full" : "compact";
-  return `A client can ask for the other mode by adding ?tools=${other} to the URL. Resources and prompts are listed the same way in both modes.`;
+  const others = TOOL_MODES.filter((item) => item.value !== mode).map((item) => `?tools=${item.value}`);
+  return `A client can ask for another mode by adding ${others.join(" or ")} to the URL. Resources and prompts are listed the same way in every mode.`;
+});
+
+const toolCountNote = computed(() => {
+  if (!toolCount.value) return null;
+  const { exposed: count, complete } = toolCount.value;
+  if (!complete && count === 0) return null;
+  const tools = `${count} ${count === 1 ? "tool" : "tools"}`;
+  const listed = complete
+    ? `The namespace exposes ${tools}.`
+    : `The namespace exposes at least ${tools}; servers no client has reached yet are not counted.`;
+  if (count < HYBRID_THRESHOLD) {
+    if (!complete || current.value?.toolMode === "full") return listed;
+    return `${listed} With so few tools, full is usually the cheapest.`;
+  }
+  return current.value?.toolMode === "hybrid"
+    ? listed
+    : `${listed} Hybrid usually costs the fewest tokens here once the endpoint has some history.`;
 });
 
 const wellKnownNote = computed(() => {
@@ -311,9 +338,30 @@ watch(
   { immediate: true }
 );
 
+async function loadToolCount() {
+  const request = ++toolCountRequest;
+  const namespaceId = current.value?.namespaceId;
+  toolCount.value = null;
+  if (!namespaceId) return;
+  try {
+    const count = await api.namespaces.toolCount(namespaceId);
+    if (request === toolCountRequest) toolCount.value = count;
+  } catch {
+    if (request === toolCountRequest) toolCount.value = null;
+  }
+}
+
 watch(selectedId, () => {
   void loadSeen();
 });
+
+watch(
+  () => current.value?.namespaceId,
+  () => {
+    void loadToolCount();
+  },
+  { immediate: true }
+);
 
 onMounted(async () => {
   await loadAll();
@@ -459,7 +507,7 @@ onMounted(async () => {
             <CardTitle class="text-sm font-medium">Tools</CardTitle>
           </CardHeader>
           <CardContent class="flex flex-col gap-2 py-4">
-            <div class="grid gap-2 sm:grid-cols-2">
+            <div class="grid gap-2 sm:grid-cols-3">
               <button
                 v-for="mode in TOOL_MODES"
                 :key="mode.value"
@@ -476,6 +524,7 @@ onMounted(async () => {
                 <div class="mt-0.5 text-xs leading-snug text-muted-foreground">{{ mode.hint }}</div>
               </button>
             </div>
+            <p v-if="toolCountNote" class="text-xs leading-relaxed text-muted-foreground">{{ toolCountNote }}</p>
             <p class="text-xs leading-relaxed text-muted-foreground">{{ toolModeNote }}</p>
           </CardContent>
         </Card>
@@ -613,7 +662,7 @@ onMounted(async () => {
           </div>
           <div class="grid gap-2">
             <Label>Tools</Label>
-            <div class="grid gap-2 sm:grid-cols-2">
+            <div class="grid gap-2 sm:grid-cols-3">
               <button
                 v-for="mode in TOOL_MODES"
                 :key="mode.value"

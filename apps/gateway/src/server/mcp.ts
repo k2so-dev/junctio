@@ -7,7 +7,7 @@ import {
   Server,
   WebStandardStreamableHTTPServerTransport
 } from "@modelcontextprotocol/server";
-import { latestProtocolVersion, protocolVersions, type ToolMode } from "@junctio/schema";
+import { latestProtocolVersion, protocolVersions, ToolMode } from "@junctio/schema";
 import type { Core } from "../core.ts";
 import { VERSION } from "../config.ts";
 import type { EndpointRow } from "../db/schema.ts";
@@ -17,13 +17,15 @@ import {
   endpointBySlug,
   type JwtVerifier
 } from "../auth/downstream/middleware.ts";
-import { recordRequest } from "./requestlog.ts";
+import { byteSize, recordRequest } from "./requestlog.ts";
 import { checkOrigin } from "./origin.ts";
 import { EndpointLimiter, clientAddress } from "./ratelimit.ts";
 import type { AppEnv } from "./env.ts";
 import { UpstreamError } from "../upstream/types.ts";
+import { buildCatalog } from "../compact/catalog.ts";
 import { compactInstructions, compactTools } from "../compact/describe.ts";
 import { compactCatalog, isCompactTool, runCompactTool } from "../compact/handler.ts";
+import { hotToolNames, hybridInstructions } from "../compact/hot.ts";
 
 export type McpRouteOptions = {
   core: Core;
@@ -102,11 +104,13 @@ const HANDSHAKE_METHODS = new Set(["initialize", "server/discover"]);
 export function requestedToolMode(request: Request, endpoint: EndpointRow): ToolMode | null {
   const value = new URL(request.url).searchParams.get("tools");
   if (value === null || value === "") return endpoint.toolMode;
-  return value === "compact" || value === "full" ? value : null;
+  const parsed = ToolMode.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
 async function handshakeInstructions(core: Core, endpoint: EndpointRow, mode: ToolMode): Promise<string | undefined> {
   const instructions = await core.aggregator.instructions(endpoint.namespaceId);
+  if (mode === "hybrid") return hybridInstructions(instructions);
   return mode === "compact" ? compactInstructions(instructions) : instructions;
 }
 
@@ -136,7 +140,9 @@ async function buildServer(
     const tools =
       mode === "compact"
         ? compactTools(await compactCatalog(core, namespaceId), aggregator.separator, core.sandbox.defaults)
-        : (await aggregator.listTools(namespaceId)).map((item) => item.tool);
+        : mode === "hybrid"
+          ? await hybridTools(core, endpoint)
+          : (await aggregator.listTools(namespaceId)).map((item) => item.tool);
     recordRequest(core, {
       endpointId: endpoint.id,
       serverId: null,
@@ -145,7 +151,8 @@ async function buildServer(
       protocol,
       durationMs: Date.now() - started,
       status: "ok",
-      errorCode: null
+      errorCode: null,
+      responseBytes: byteSize({ tools })
     });
     return { tools };
   });
@@ -153,7 +160,7 @@ async function buildServer(
   server.setRequestHandler("tools/call", async (request, ctx) => {
     const started = Date.now();
     const name = request.params.name;
-    if (mode === "compact" && isCompactTool(name)) {
+    if (mode !== "full" && isCompactTool(name)) {
       return runCompactTool(
         { core, endpoint, protocol, signal: AbortSignal.any([ctx.mcpReq.signal, httpRequest.signal]) },
         name,
@@ -174,11 +181,17 @@ async function buildServer(
         protocol,
         durationMs: Date.now() - started,
         status: result.isError ? "error" : "ok",
-        errorCode: result.isError ? "tool_error" : null
+        errorCode: result.isError ? "tool_error" : null,
+        requestBytes: byteSize(request.params.arguments),
+        responseBytes: byteSize(result)
       });
       return result;
     } catch (error) {
       const code = error instanceof UpstreamError ? error.code : "upstream_error";
+      const soft =
+        error instanceof UpstreamError && SOFT_ERRORS.has(error.code)
+          ? { content: [{ type: "text" as const, text: error.message }], isError: true }
+          : undefined;
       recordRequest(core, {
         endpointId: endpoint.id,
         serverId: error instanceof UpstreamError ? error.serverId || null : null,
@@ -187,14 +200,14 @@ async function buildServer(
         protocol,
         durationMs: Date.now() - started,
         status: "error",
-        errorCode: code
+        errorCode: code,
+        requestBytes: byteSize(request.params.arguments),
+        responseBytes: byteSize(soft)
       });
       if (error instanceof UpstreamError && error.code === "unknown_tool") {
         throw new ProtocolError(ProtocolErrorCode.InvalidParams, error.message);
       }
-      if (error instanceof UpstreamError && SOFT_ERRORS.has(error.code)) {
-        return { content: [{ type: "text" as const, text: error.message }], isError: true };
-      }
+      if (soft) return soft;
       throw error;
     }
   });
@@ -282,7 +295,7 @@ export function createMcpRoute(options: McpRouteOptions): Hono<AppEnv> {
     }
 
     const mode = requestedToolMode(request, endpoint);
-    if (mode === null) return jsonRpcError(400, -32602, "the tools query parameter must be compact or full");
+    if (mode === null) return jsonRpcError(400, -32602, "the tools query parameter must be compact, full or hybrid");
 
     const body = await readBody(request);
     const protocol = requestedProtocol(request, body);
@@ -319,4 +332,21 @@ export function createMcpRoute(options: McpRouteOptions): Hono<AppEnv> {
   });
 
   return app;
+}
+
+async function hybridTools(core: Core, endpoint: EndpointRow) {
+  const { aggregator } = core;
+  const { tools, notes } = await aggregator.overview(endpoint.namespaceId);
+  const listed = tools.map((item) => item.tool);
+  const hot = new Set(
+    hotToolNames(
+      core.db,
+      endpoint.id,
+      listed.map((tool) => tool.name)
+    )
+  );
+  return [
+    ...listed.filter((tool) => hot.has(tool.name)),
+    ...compactTools(buildCatalog(tools, notes), aggregator.separator, core.sandbox.defaults)
+  ];
 }

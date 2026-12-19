@@ -71,6 +71,13 @@
       "when": 1795625283123,
       "tag": "0009_condemned_blonde_phantom",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797609752815,
+      "tag": "0010_stiff_dreadnoughts",
+      "breakpoints": true
     }
   ]
 }

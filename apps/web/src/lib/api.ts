@@ -19,6 +19,7 @@ import type {
   NamespaceInstructionsDto,
   NamespacePatch,
   NamespaceServerInput,
+  NamespaceToolCountDto,
   NamespaceToolsPage,
   OAuthClientDto,
   RegistryDetailDto,
@@ -173,6 +174,7 @@ export const api = {
       request<NamespaceDto>("POST", `/v1/namespaces/${id}/servers`, input),
     removeServer: (id: string, serverId: string) => request<void>("DELETE", `/v1/namespaces/${id}/servers/${serverId}`),
     instructions: (id: string) => request<NamespaceInstructionsDto>("GET", `/v1/namespaces/${id}/instructions`),
+    toolCount: (id: string) => request<NamespaceToolCountDto>("GET", `/v1/namespaces/${id}/tool-count`),
     tools: (id: string, page: number, limit: number, search: string) => {
       const query = new URLSearchParams({ page: String(page), limit: String(limit), search });
       return request<NamespaceToolsPage>("GET", `/v1/namespaces/${id}/tools?${query}`);

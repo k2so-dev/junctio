@@ -193,8 +193,9 @@ const jsonLd = {
           A client usually loads the name, description and schema of every tool behind it before the conversation
           starts. In compact mode an endpoint offers <code class="font-mono text-foreground">search</code> and{" "}
           <code class="font-mono text-foreground">execute</code>: the model finds the tools it needs and calls them from a
-          short script, the pattern Cloudflare calls Code Mode. New installations start compact, upgrades keep the full
-          list, and a client can pick either with <code class="font-mono text-foreground">?tools=</code>.
+          short script, the pattern Cloudflare calls Code Mode. Hybrid mode also lists the tools the endpoint calls most.
+          New installations start compact, upgrades keep the full list, and a client can pick any mode with{" "}
+          <code class="font-mono text-foreground">?tools=</code>.
         </p>
         <dl class="mt-8 grid gap-5 sm:grid-cols-2">
           {

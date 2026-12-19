@@ -6,6 +6,7 @@ import {
   NamespaceServerInput,
   NamespaceToolsQuery,
   ToolOverrideInput,
+  type NamespaceToolCountDto,
   type NamespaceToolDto,
   type NamespaceToolsPage
 } from "@junctio/schema";
@@ -137,6 +138,13 @@ export function createNamespacesApi(core: Core): Hono {
     if (!row) return notFound(c, "namespace");
     const instructions = await core.aggregator.instructions(row.id);
     return c.json({ instructions: instructions ?? null });
+  });
+
+  app.get("/:id/tool-count", (c) => {
+    const row = findNamespace(core, c.req.param("id"));
+    if (!row) return notFound(c, "namespace");
+    const count: NamespaceToolCountDto = core.aggregator.cachedToolCount(row.id);
+    return c.json(count);
   });
 
   app.get("/:id/tools", async (c) => {

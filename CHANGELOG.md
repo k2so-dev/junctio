@@ -6,8 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`JUNCTIO_AOT=sandbox` runs the compact-mode sandbox as a program compiled ahead of time, so `search` and `execute` answer up to three times faster and each run takes about half the memory.** On a 200-tool catalog an `execute` run drops from about 33 ms to 11 ms, on 2,000 tools from 68 ms to 39 ms. The default stays `off`, Bun's JIT, while the compiler is new; `/health` reports the runtime as `sandbox`. See [Tool modes](docs/tool-modes.md#compiled-sandbox).
+
 ### Changed
 
+- **The gateway runs on Bun 1.5.0, which takes 10 to 20% less memory and runs compact-mode code up to 10% faster.** The image sets `DO_NOT_TRACK=1`, so Bun never uploads crash reports.
 - **The image runs Node.js 22.24.0 and uv 0.14.0**, picking up the December Node security release. uv 0.14 validates wheels more strictly and caches them by content; servers started with `uvx` keep working, and the existing `/cache/uv` is reused as is.
 - **The MCP SDK moves to 2.6.0.** A request with invalid parameters for a spec method now gets `-32602` instead of `-32603` from the gateway, as the SDK changed the code it answers with.
 

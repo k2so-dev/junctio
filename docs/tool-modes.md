@@ -184,6 +184,12 @@ A loop that never ends is interrupted inside the interpreter and the process is 
 
 Every run loads the catalog afresh, so its size sets the floor of a run's time: about 60 ms with 500 tools, 0.35 s with 5,000 and 0.65 s with 10,000. The first `find` of a run builds its index, which adds about as much again on large catalogs. An endpoint whose catalog is over the limit refuses search and execute with a message that says so; hide tools in the namespace or split the servers across endpoints.
 
+### Compiled sandbox
+
+`JUNCTIO_AOT=sandbox` runs the child process as a program compiled ahead of time by `bun compile` instead of on Bun's JIT. The code, the limits and QuickJS stay the same; only the process that hosts them starts faster and takes less memory. On a 200-tool catalog an `execute` run takes about 11 ms instead of 33 ms; on 2,000 tools 39 ms instead of 68 ms, and a `search` 78 ms instead of 113 ms. A run peaks at about 34 MiB instead of 60 MiB.
+
+The image ships the compiled program and runs on JIT unless the variable is set, because the compiler is new. `/health` and the `starting junctio` log line report the runtime as `sandbox: "jit"` or `"aot"`. When the variable asks for `aot` and the program is missing, the gateway logs a warning and stays on JIT. A gateway run from source builds the program with `bun run build:aot`, into `apps/gateway/dist/aot/`; build it again after upgrading Bun, since the program only runs on the Bun version that compiled it.
+
 ## Approvals
 
 Clients that ask before a tool runs see `execute`, not the individual tools the code calls. Approving `execute` once approves whatever the code does. Its annotations are derived from the catalog: `readOnlyHint` only when every tool behind the endpoint is read-only, `destructiveHint` as soon as one tool might be destructive. A client that auto-approves read-only tools will therefore auto-approve `execute` only on an endpoint where nothing can write.

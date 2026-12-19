@@ -1,9 +1,11 @@
+import { renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { AOT_PROGRAMS } from "../src/aot.ts";
 
 const GATEWAY_DIR = join(import.meta.dir, "..");
 
 async function compile(entry: string, assets: string[], outfile: string): Promise<void> {
+  const staging = `${outfile}.${process.pid}.tmp`;
   const build = Bun.spawn(
     [
       process.execPath,
@@ -12,7 +14,7 @@ async function compile(entry: string, assets: string[], outfile: string): Promis
       "--no-compile-runtime",
       ...assets.flatMap((asset) => ["--asset", asset]),
       "--outfile",
-      outfile
+      staging
     ],
     { cwd: GATEWAY_DIR, stdout: "pipe", stderr: "pipe", env: { ...Bun.env, DO_NOT_TRACK: "1" } }
   );
@@ -21,7 +23,11 @@ async function compile(entry: string, assets: string[], outfile: string): Promis
     new Response(build.stdout).text(),
     new Response(build.stderr).text()
   ]);
-  if (code !== 0) throw new Error(`bun compile ${entry} exited with ${code}\n${stdout}${stderr}`);
+  if (code !== 0) {
+    rmSync(staging, { force: true });
+    throw new Error(`bun compile ${entry} exited with ${code}\n${stdout}${stderr}`);
+  }
+  renameSync(staging, outfile);
 }
 
 export async function buildSandboxProgram(outfile: string = AOT_PROGRAMS.sandbox): Promise<void> {

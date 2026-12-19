@@ -111,7 +111,7 @@ describe("hybrid tool mode", () => {
     const client = await connectClient(`${harness.url}/mcp/default`, token);
     expect((await client.listTools()).tools.map((tool) => tool.name).sort()).toEqual(["execute", "search"]);
     expect(text(await client.callTool({ name: "mock__add", arguments: { a: 1, b: 1 } }))).toBe("2");
-    expect(client.getInstructions()).toStartWith("The tools this endpoint uses most are listed directly");
+    expect(client.getInstructions()).toStartWith("The tools this endpoint calls most are listed directly");
     await client.close();
   });
 });

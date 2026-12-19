@@ -17,10 +17,11 @@ describe("config", () => {
     expect(config.baseUrl).toBeNull();
   });
 
-  test("runs the sandbox on jit unless aot is asked for", () => {
+  test("runs on jit unless aot is asked for", () => {
     expect(loadConfig({ JUNCTIO_SECRET: "a".repeat(32) }).aot).toBe("off");
     expect(loadConfig({ JUNCTIO_SECRET: "a".repeat(32), JUNCTIO_AOT: "sandbox" }).aot).toBe("sandbox");
-    expect(() => loadConfig({ JUNCTIO_SECRET: "a".repeat(32), JUNCTIO_AOT: "all" })).toThrow(/JUNCTIO_AOT/);
+    expect(loadConfig({ JUNCTIO_SECRET: "a".repeat(32), JUNCTIO_AOT: "all" }).aot).toBe("all");
+    expect(() => loadConfig({ JUNCTIO_SECRET: "a".repeat(32), JUNCTIO_AOT: "gateway" })).toThrow(/JUNCTIO_AOT/);
   });
 
   test("strips trailing slash from base url", () => {

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildSandboxProgram } from "../../scripts/build-aot.ts";
 import { buildCatalog } from "../../src/compact/catalog.ts";
-import { AOT_PROGRAM, childEnv, Sandbox, sandboxProgram, type SandboxRequest } from "../../src/compact/sandbox.ts";
+import { childEnv, Sandbox, sandboxProgram, type SandboxRequest } from "../../src/compact/sandbox.ts";
 import type { Logger } from "../../src/log.ts";
 import { startHarness } from "../helpers.ts";
 
@@ -122,13 +122,10 @@ describe("aot sandbox", () => {
     const logger = { warn: (msg: string) => warnings.push(msg) } as unknown as Logger;
     expect(sandboxProgram("off", logger, program)).toBeNull();
     expect(sandboxProgram("sandbox", logger, program)).toBe(program);
+    expect(sandboxProgram("all", logger, program)).toBe(program);
     expect(warnings).toEqual([]);
     expect(sandboxProgram("sandbox", logger, join(dir, "missing.aot"))).toBeNull();
     expect(warnings).toEqual(["no aot sandbox program for this bun build, the sandbox runs on jit"]);
-  });
-
-  test("the program is looked up for the running bun build, so a stale build is not used", () => {
-    expect(AOT_PROGRAM.endsWith(`/dist/aot/sandbox-child-${Bun.version}-${Bun.revision.slice(0, 12)}.aot`)).toBe(true);
   });
 
   test("the child gets only the temp dir and the telemetry opt-out from the gateway", () => {
@@ -145,8 +142,8 @@ describe("aot sandbox", () => {
     ] as const) {
       const harness = await startHarness(options);
       try {
-        const health = (await (await fetch(`${harness.url}/health`)).json()) as { sandbox: string };
-        expect(health.sandbox).toBe(runtime);
+        const health = (await (await fetch(`${harness.url}/health`)).json()) as { runtime: string; sandbox: string };
+        expect(health).toMatchObject({ runtime: "jit", sandbox: runtime });
       } finally {
         await harness.stop();
       }

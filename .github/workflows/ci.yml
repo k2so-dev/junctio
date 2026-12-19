@@ -96,14 +96,15 @@ jobs:
           docker exec junctio uvx --from cowsay cowsay -t ok
           docker exec junctio sh -c 'cd "$TMPDIR" && echo requests > r.in && uv pip compile --universal --python-version 3.12 r.in'
           docker exec junctio sh -c 'cd "$TMPDIR" && bunx --bun cowsay ok'
-      - name: the sandbox runs on jit by default
-        run: curl -fsS http://localhost:3000/health | grep -q '"sandbox":"jit"'
+      - name: the gateway and the sandbox run on jit by default
+        run: curl -fsS http://localhost:3000/health | grep -q '"runtime":"jit","sandbox":"jit"'
       - name: the aot sandbox program runs in the image
         run: |
           docker exec junctio bun -e '
-            const { Sandbox, AOT_PROGRAM } = await import("/app/apps/gateway/src/compact/sandbox.ts");
+            const { AOT_PROGRAMS } = await import("/app/apps/gateway/src/aot.ts");
+            const { Sandbox } = await import("/app/apps/gateway/src/compact/sandbox.ts");
             const { buildCatalog } = await import("/app/apps/gateway/src/compact/catalog.ts");
-            const sandbox = new Sandbox({ program: AOT_PROGRAM });
+            const sandbox = new Sandbox({ program: AOT_PROGRAMS.sandbox });
             const outcome = await sandbox.run({ mode: "execute", code: "async () => 6 * 7", catalog: buildCatalog([], []) });
             sandbox.close();
             console.log(sandbox.runtime, JSON.stringify(outcome));
@@ -122,6 +123,25 @@ jobs:
           done
           docker logs junctio-aot
           exit 1
+      - name: JUNCTIO_AOT=all runs the compiled gateway
+        run: |
+          docker run -d --name junctio-aot-all \
+            --read-only --tmpfs /tmp \
+            -e "JUNCTIO_SECRET=$(openssl rand -hex 32)" \
+            -e JUNCTIO_AOT=all \
+            -p 3002:3000 junctio:ci
+          for _ in $(seq 1 30); do
+            if curl -fsS http://localhost:3002/health | grep -q '"runtime":"aot","sandbox":"aot"'; then
+              if docker logs junctio-aot-all 2>&1 | grep -q '"level":"\(warn\|error\)"'; then
+                docker logs junctio-aot-all
+                exit 1
+              fi
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs junctio-aot-all
+          exit 1
       - name: stop the gateway
         if: always()
-        run: docker rm -f junctio junctio-aot || true
+        run: docker rm -f junctio junctio-aot junctio-aot-all || true

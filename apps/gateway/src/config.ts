@@ -1,5 +1,6 @@
 import { z } from "zod";
-import pkg from "../package.json" with { type: "json" };
+import type { AotMode } from "./aot.ts";
+import { VERSION } from "./version.ts";
 
 const KNOWN_KEYS = [
   "JUNCTIO_SECRET",
@@ -25,7 +26,7 @@ const EnvSchema = z.object({
   JUNCTIO_DATA_DIR: z.string().default("./data"),
   JUNCTIO_DOCKER_SOCKET: z.string().default("/var/run/docker.sock"),
   JUNCTIO_TRUST_PROXY: z.enum(["true", "false"]).default("false"),
-  JUNCTIO_AOT: z.enum(["off", "sandbox"]).default("off"),
+  JUNCTIO_AOT: z.enum(["off", "sandbox", "all"]).default("off"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   HOST: z.string().default("0.0.0.0"),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info")
@@ -49,14 +50,14 @@ export type Config = {
   dataDir: string;
   dockerSocket: string;
   trustProxy: boolean;
-  aot: "off" | "sandbox";
+  aot: AotMode;
   port: number;
   host: string;
   logLevel: "debug" | "info" | "warn" | "error";
   version: string;
 };
 
-export const VERSION: string = pkg.version;
+export { VERSION };
 
 export function loadConfig(env: Record<string, string | undefined> = Bun.env): Config {
   const parsed = EnvSchema.safeParse(present(env));

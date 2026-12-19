@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { APP_DIR, RUNTIME } from "./aot.ts";
 import { loadConfig } from "./config.ts";
 import { createCore, databaseFile } from "./core.ts";
 import { createApp } from "./server/app.ts";
@@ -8,7 +9,11 @@ import { checkTmpdir } from "./upstream/tmpdir.ts";
 import { reapContainers } from "./upstream/docker/launcher.ts";
 import { reconcileGatewayId } from "./db/settings.ts";
 
-export async function serve(): Promise<void> {
+export type ServeOptions = {
+  aotSkipped?: string | null;
+};
+
+export async function serve(options: ServeOptions = {}): Promise<void> {
   const config = (() => {
     try {
       return loadConfig();
@@ -21,10 +26,22 @@ export async function serve(): Promise<void> {
   const core = createCore({ config });
   core.logger.info("starting junctio", {
     version: config.version,
+    runtime: RUNTIME,
     sandbox: core.sandbox.runtime,
     database: databaseFile(config),
     baseUrl: config.baseUrl
   });
+  if (config.aot === "all" && RUNTIME === "jit") {
+    core.logger.warn("the gateway runs on jit although JUNCTIO_AOT=all", {
+      reason: options.aotSkipped ?? "it was not started through the junctio cli"
+    });
+  }
+  if (RUNTIME === "aot" && APP_DIR === null) {
+    core.logger.warn("the compiled gateway cannot find its install directory", {
+      cwd: process.cwd(),
+      hint: "start it from the directory that holds bun.lock, the sandbox and the self-audit read their files there"
+    });
+  }
 
   const tmpdir = checkTmpdir();
   if (!tmpdir.writable) {

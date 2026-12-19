@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { Hono } from "hono";
 import type { HealthDto } from "@junctio/schema";
+import { RUNTIME } from "../aot.ts";
 import type { Core } from "../core.ts";
 import { servers, upstreamOauth } from "../db/schema.ts";
 import { createMcpRoute } from "./mcp.ts";
@@ -88,6 +89,7 @@ export function buildHealth(core: Core): HealthDto {
       quarantined,
       errors: auditErrors
     },
+    runtime: RUNTIME,
     sandbox: core.sandbox.runtime
   };
 }

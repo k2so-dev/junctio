@@ -75,7 +75,7 @@ export class AuditService {
   readonly stats = { runs: 0, audited: 0, errors: 0, quarantines: 0, lifts: 0, disables: 0 };
 
   private readonly engines: AuditEngine[];
-  private readonly appDir: string;
+  private readonly appDir: string | null;
   private readonly queue: Job[] = [];
   private timer: ReturnType<typeof setInterval> | null = null;
   private worker: Promise<void> | null = null;

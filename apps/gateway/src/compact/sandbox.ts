@@ -1,5 +1,6 @@
 import type { Subprocess } from "bun";
 import { existsSync } from "node:fs";
+import { AOT_PROGRAMS, SANDBOX_SOURCE, type AotMode, type Runtime } from "../aot.ts";
 import type { Logger } from "../log.ts";
 import { catalogPayload, type Catalog } from "./catalog.ts";
 import {
@@ -10,11 +11,6 @@ import {
   type SandboxMode
 } from "./protocol.ts";
 
-const CHILD = new URL("./sandbox-child.ts", import.meta.url).pathname;
-export const AOT_PROGRAM = new URL(
-  `../../dist/aot/sandbox-child-${Bun.version}-${Bun.revision.slice(0, 12)}.aot`,
-  import.meta.url
-).pathname;
 const STDERR_LIMIT = 4_000;
 
 export type SandboxLimits = {
@@ -107,8 +103,6 @@ export type SandboxOptions = {
   program?: string | null;
 };
 
-export type SandboxRuntime = "jit" | "aot";
-
 const CHILD_ENV_KEYS = ["TMPDIR", "DO_NOT_TRACK"] as const;
 
 export function childEnv(parent: Record<string, string | undefined> = process.env): Record<string, string> {
@@ -120,7 +114,7 @@ export function childEnv(parent: Record<string, string | undefined> = process.en
   return env;
 }
 
-export function sandboxProgram(mode: "off" | "sandbox", logger: Logger, path = AOT_PROGRAM): string | null {
+export function sandboxProgram(mode: AotMode, logger: Logger, path = AOT_PROGRAMS.sandbox): string | null {
   if (mode === "off") return null;
   if (existsSync(path)) return path;
   logger.warn("no aot sandbox program for this bun build, the sandbox runs on jit", {
@@ -138,7 +132,7 @@ export class Sandbox {
   private readonly command: string[];
   private readonly active = new Set<() => void>();
   private closed = false;
-  readonly runtime: SandboxRuntime;
+  readonly runtime: Runtime;
 
   constructor(options: SandboxOptions = {}) {
     this.runs = new Gate(options.maxRuns ?? 8);
@@ -147,7 +141,7 @@ export class Sandbox {
     this.runtime = options.program ? "aot" : "jit";
     this.command = options.program
       ? [process.execPath, "--aot-program-file", options.program]
-      : [process.execPath, "--smol", CHILD];
+      : [process.execPath, "--smol", SANDBOX_SOURCE];
   }
 
   get defaults(): SandboxLimits {

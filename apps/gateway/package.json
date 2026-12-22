@@ -18,19 +18,19 @@
     "@hono/mcp": "0.3.5",
     "@jitl/quickjs-ng-wasmfile-release-sync": "0.32.0",
     "@junctio/schema": "workspace:*",
-    "@modelcontextprotocol/client": "2.4.0",
-    "@modelcontextprotocol/core": "2.4.0",
-    "@modelcontextprotocol/sdk": "1.32.2",
-    "@modelcontextprotocol/server": "2.4.0",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/core": "2.6.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@modelcontextprotocol/server": "2.6.0",
     "drizzle-orm": "0.45.4",
     "hono": "4.13.22",
-    "jose": "6.2.18",
+    "jose": "6.3.1",
     "quickjs-emscripten-core": "0.32.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
     "drizzle-kit": "0.31.11",
-    "typescript": "^5.9.3"
+    "typescript": "5.9.3"
   }
 }

@@ -17,7 +17,9 @@ export const HealthDto = z.object({
     vulnerable: z.number(),
     quarantined: z.number(),
     errors: z.number()
-  })
+  }),
+  runtime: z.enum(["jit", "aot"]),
+  sandbox: z.enum(["jit", "aot"])
 });
 export type HealthDto = z.infer<typeof HealthDto>;
 

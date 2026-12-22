@@ -13,6 +13,7 @@ services:
       JUNCTIO_OAUTH_AUDIENCE: ${JUNCTIO_OAUTH_AUDIENCE:-}
       JUNCTIO_TRUST_PROXY: ${JUNCTIO_TRUST_PROXY:-false}
       JUNCTIO_DOCKER_SOCKET: ${JUNCTIO_DOCKER_SOCKET:-/var/run/docker.sock}
+      JUNCTIO_AOT: ${JUNCTIO_AOT:-off}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
       - junctio-data:/data

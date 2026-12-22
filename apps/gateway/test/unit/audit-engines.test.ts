@@ -240,14 +240,17 @@ describe("affectedVersions", () => {
 
 describe("self target", () => {
   test("resolves the workspace root rather than the gateway package", () => {
-    expect(existsSync(join(APP_DIR, "bun.lock"))).toBe(true);
-    expect(selfTarget()).toEqual({ kind: "self", appDir: APP_DIR });
+    expect(APP_DIR).not.toBeNull();
+    expect(existsSync(join(APP_DIR!, "bun.lock"))).toBe(true);
+    expect(selfTarget()).toEqual({ kind: "self", appDir: APP_DIR! });
   });
 
   test("reports a directory without the lockfile as unsupported", () => {
-    expect(selfTarget(join(APP_DIR, "apps", "gateway"))).toEqual({
+    const unsupported = {
       kind: "unsupported",
       reason: "bun.lock is not shipped in this image, the gateway cannot audit itself"
-    });
+    } as const;
+    expect(selfTarget(join(APP_DIR!, "apps", "gateway"))).toEqual(unsupported);
+    expect(selfTarget(null)).toEqual(unsupported);
   });
 });

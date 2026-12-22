@@ -115,6 +115,7 @@ Behind a domain, set `JUNCTIO_BASE_URL` and `JUNCTIO_TRUST_PROXY=true` and termi
 | `JUNCTIO_DOCKER_SOCKET` | no | Socket of the daemon that runs `docker` servers. Defaults to `/var/run/docker.sock`. |
 | `JUNCTIO_PUBLIC_DIR` | no | Directory of the built UI. Defaults to `./public`, then `./apps/web/dist`. |
 | `JUNCTIO_TRUST_PROXY` | no | `true` reads the client address from `x-forwarded-for`. Only enable it behind a proxy that rewrites that header, otherwise rate limits can be bypassed. |
+| `JUNCTIO_AOT` | no | What runs as a program compiled ahead of time, which starts faster and takes less memory: `sandbox` for the compact-mode sandbox, `all` for the gateway as well. Defaults to `off`, Bun's JIT. See [Tool modes](docs/tool-modes.md#compiled-runtime). |
 | `PORT` / `HOST` | no | Listener. Defaults to `3000` and `0.0.0.0`. |
 | `LOG_LEVEL` | no | `debug`, `info`, `warn` or `error`. Defaults to `info`. |
 

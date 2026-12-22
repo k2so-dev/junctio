@@ -15,6 +15,7 @@ services:
       JUNCTIO_BASE_URL: ${JUNCTIO_BASE_URL:?set JUNCTIO_BASE_URL, e.g. https://mcp.example.com}
       JUNCTIO_TRUST_PROXY: "true"
       JUNCTIO_ADMIN_TOKEN: ${JUNCTIO_ADMIN_TOKEN:-}
+      JUNCTIO_AOT: ${JUNCTIO_AOT:-off}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
       - junctio-data:/data

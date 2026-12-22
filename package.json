@@ -15,6 +15,7 @@
     "build:web": "bun run --cwd apps/web build",
     "dev:site": "bun run --cwd apps/site dev",
     "build:site": "bun run --cwd apps/site build",
+    "build:aot": "bun run --cwd apps/gateway build:aot",
     "test": "bun test",
     "typecheck": "bun run --cwd apps/gateway typecheck && bun run --cwd apps/web typecheck && bun run --cwd apps/site typecheck",
     "db:generate": "bun run --cwd apps/gateway db:generate",

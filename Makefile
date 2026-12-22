@@ -23,6 +23,7 @@ docker run --rm $(1) \
 	-v $(ROOT):/app \
 	-v $(CACHE)/bun:/cache/bun \
 	-e BUN_INSTALL_CACHE_DIR=/cache/bun \
+	-e DO_NOT_TRACK=1 \
 	-e HOME=/tmp \
 	-w /app \
 	$(TOOLS_IMAGE) $(2)

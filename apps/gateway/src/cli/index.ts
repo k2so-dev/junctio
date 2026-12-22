@@ -1,4 +1,5 @@
-import { VERSION } from "../config.ts";
+import { gatewayHop } from "../aot.ts";
+import { VERSION } from "../version.ts";
 
 const USAGE = `junctio ${VERSION}
 
@@ -15,8 +16,23 @@ Environment:
   JUNCTIO_DATA_DIR      Directory for junctio.db. Defaults to ./data.
   JUNCTIO_DOCKER_SOCKET Socket of the docker daemon that runs container servers.
   JUNCTIO_TRUST_PROXY   Set to true only behind a proxy that rewrites x-forwarded-for.
+  JUNCTIO_AOT           off, sandbox or all: what runs as a program compiled ahead of time.
   PORT, HOST, LOG_LEVEL  Listener and logging configuration.
 `;
+
+function hopToAot(argv: string[]): string | null {
+  const hop = gatewayHop(argv);
+  if (hop === null) return null;
+  if ("skipped" in hop) return hop.skipped;
+  const [file = process.execPath] = hop.command;
+  if (!process.execve) return "this bun has no process.execve";
+  try {
+    process.execve(file, hop.command, process.env);
+  } catch (error) {
+    return `execve failed: ${error instanceof Error ? error.message : String(error)}`;
+  }
+  return null;
+}
 
 export async function runCli(argv: string[]): Promise<void> {
   const [command] = argv;
@@ -32,8 +48,9 @@ export async function runCli(argv: string[]): Promise<void> {
   }
 
   if (command === undefined || command === "serve") {
+    const aotSkipped = hopToAot(argv);
     const { serve } = await import("../index.ts");
-    await serve();
+    await serve({ aotSkipped });
     return;
   }
 

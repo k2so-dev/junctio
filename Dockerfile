@@ -1,4 +1,4 @@
-ARG BUN_VERSION=1.4.5
+ARG BUN_VERSION=1.5.0
 ARG NODE_VERSION=22.24.0
 ARG UV_VERSION=0.14.0
 ARG NPM_VERSION=12.2.3
@@ -26,6 +26,18 @@ COPY --from=deps /app/apps/web/node_modules apps/web/node_modules
 COPY --from=deps /app/packages/schema/node_modules packages/schema/node_modules
 COPY . .
 RUN bun run build:web
+
+FROM bun AS aot
+WORKDIR /app
+COPY --from=deps /app/node_modules node_modules
+COPY --from=deps /app/apps/gateway/node_modules apps/gateway/node_modules
+COPY --from=deps /app/packages/schema/node_modules packages/schema/node_modules
+COPY package.json bun.lock tsconfig.base.json ./
+COPY packages packages
+COPY apps/gateway/package.json apps/gateway/tsconfig.json apps/gateway/
+COPY apps/gateway/src apps/gateway/src
+COPY apps/gateway/scripts apps/gateway/scripts
+RUN DO_NOT_TRACK=1 bun run build:aot
 
 FROM bun AS runtime-deps
 WORKDIR /app
@@ -69,8 +81,10 @@ COPY --chown=junctio:junctio apps/gateway/package.json apps/gateway/tsconfig.jso
 COPY --chown=junctio:junctio apps/gateway/src apps/gateway/src
 COPY --chown=junctio:junctio apps/web/package.json apps/web/
 COPY --from=web --chown=junctio:junctio /app/apps/web/dist apps/web/dist
+COPY --from=aot --chown=junctio:junctio /app/apps/gateway/dist/aot apps/gateway/dist/aot
 
 ENV NODE_ENV=production \
+    DO_NOT_TRACK=1 \
     HOME=/home/junctio \
     JUNCTIO_DATA_DIR=/data \
     JUNCTIO_PUBLIC_DIR=/app/apps/web/dist \

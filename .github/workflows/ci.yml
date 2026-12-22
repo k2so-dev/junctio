@@ -47,7 +47,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.5
+          bun-version: 1.5.0
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun run typecheck
@@ -96,6 +96,52 @@ jobs:
           docker exec junctio uvx --from cowsay cowsay -t ok
           docker exec junctio sh -c 'cd "$TMPDIR" && echo requests > r.in && uv pip compile --universal --python-version 3.12 r.in'
           docker exec junctio sh -c 'cd "$TMPDIR" && bunx --bun cowsay ok'
+      - name: the gateway and the sandbox run on jit by default
+        run: curl -fsS http://localhost:3000/health | grep -q '"runtime":"jit","sandbox":"jit"'
+      - name: the aot sandbox program runs in the image
+        run: |
+          docker exec junctio bun -e '
+            const { aotPrograms } = await import("/app/apps/gateway/src/aot.ts");
+            const { Sandbox } = await import("/app/apps/gateway/src/compact/sandbox.ts");
+            const { buildCatalog } = await import("/app/apps/gateway/src/compact/catalog.ts");
+            const sandbox = new Sandbox({ program: aotPrograms().sandbox });
+            const outcome = await sandbox.run({ mode: "execute", code: "async () => 6 * 7", catalog: buildCatalog([], []) });
+            sandbox.close();
+            console.log(sandbox.runtime, JSON.stringify(outcome));
+            if (sandbox.runtime !== "aot" || !outcome.ok || outcome.value !== 42) process.exit(1);
+          '
+      - name: JUNCTIO_AOT=sandbox switches the sandbox to aot
+        run: |
+          docker run -d --name junctio-aot \
+            --read-only --tmpfs /tmp \
+            -e "JUNCTIO_SECRET=$(openssl rand -hex 32)" \
+            -e JUNCTIO_AOT=sandbox \
+            -p 3001:3000 junctio:ci
+          for _ in $(seq 1 30); do
+            if curl -fsS http://localhost:3001/health | grep -q '"sandbox":"aot"'; then exit 0; fi
+            sleep 1
+          done
+          docker logs junctio-aot
+          exit 1
+      - name: JUNCTIO_AOT=all runs the compiled gateway
+        run: |
+          docker run -d --name junctio-aot-all \
+            --read-only --tmpfs /tmp \
+            -e "JUNCTIO_SECRET=$(openssl rand -hex 32)" \
+            -e JUNCTIO_AOT=all \
+            -p 3002:3000 junctio:ci
+          for _ in $(seq 1 30); do
+            if curl -fsS http://localhost:3002/health | grep -q '"runtime":"aot","sandbox":"aot"'; then
+              if docker logs junctio-aot-all 2>&1 | grep -q '"level":"\(warn\|error\)"'; then
+                docker logs junctio-aot-all
+                exit 1
+              fi
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs junctio-aot-all
+          exit 1
       - name: stop the gateway
         if: always()
-        run: docker rm -f junctio || true
+        run: docker rm -f junctio junctio-aot junctio-aot-all || true

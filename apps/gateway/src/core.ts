@@ -19,7 +19,7 @@ import { UpstreamAuthService } from "./auth/upstream/index.ts";
 import { JunctioOAuthProvider } from "./auth/downstream/as/provider.ts";
 import { RegistryClient } from "./registry/client.ts";
 import { AuditService, type AuditServiceOptions } from "./audit/service.ts";
-import { Sandbox, type SandboxOptions } from "./compact/sandbox.ts";
+import { Sandbox, sandboxProgram, type SandboxOptions } from "./compact/sandbox.ts";
 
 export type Core = {
   config: Config;
@@ -104,7 +104,7 @@ export function createCore(options: CoreOptions): Core {
   });
   pool = new UpstreamPool({ registry, supervisor, gate, auth: authProxy, logger, logs });
   const aggregator = new Aggregator(db, pool, logger);
-  const sandbox = new Sandbox(options.sandbox);
+  const sandbox = new Sandbox({ program: sandboxProgram(config.aot, logger), ...options.sandbox });
 
   audit = new AuditService({
     db,

@@ -184,6 +184,21 @@ A loop that never ends is interrupted inside the interpreter and the process is 
 
 Every run loads the catalog afresh, so its size sets the floor of a run's time: about 60 ms with 500 tools, 0.35 s with 5,000 and 0.65 s with 10,000. The first `find` of a run builds its index, which adds about as much again on large catalogs. An endpoint whose catalog is over the limit refuses search and execute with a message that says so; hide tools in the namespace or split the servers across endpoints.
 
+### Compiled runtime
+
+`JUNCTIO_AOT` picks what runs as a program compiled ahead of time by `bun compile` instead of on Bun's JIT. The code, the limits and QuickJS stay the same; only the processes start faster and take less memory.
+
+- `sandbox` compiles the child process that runs search and execute code. On a 200-tool catalog an `execute` run takes about 11 ms instead of 33 ms; on 2,000 tools 39 ms instead of 68 ms, and a `search` 78 ms instead of 113 ms. A run peaks at about 34 MiB instead of 60 MiB.
+- `all` compiles the gateway as well. It starts in about 100 ms instead of 200 ms, idles at about 48 MiB instead of 74 MiB and stays near 62 MiB instead of 123 MiB under load; a tool call takes as long as before.
+
+The image ships both programs and runs on JIT unless the variable is set, because the compiler is new. To switch, set `JUNCTIO_AOT=all` in `.env` and recreate the container with `docker compose up -d`; `off` brings JIT back the same way. A `compose.yml` from 0.3.4 or earlier does not pass the variable on, so add `JUNCTIO_AOT: ${JUNCTIO_AOT:-off}` under `environment` first.
+
+`/health` and the `starting junctio` log line report `runtime` for the gateway and `sandbox` for the sandbox, each `"jit"` or `"aot"`.
+
+With `all`, the gateway starts as usual and then replaces its own process with the compiled program, keeping the process id, the environment and the working directory. It stays on JIT and logs a warning with the reason when there is no program for the running build, when it was started with `--watch` or `--hot`, or when the working directory is outside the install directory: the compiled gateway finds the sandbox and its own lockfile from the working directory, and the image always starts in `/app`. With `sandbox`, a missing program keeps the sandbox on JIT with a warning.
+
+A gateway run from source builds both programs with `bun run build:aot`, into `apps/gateway/dist/aot/`. A program only runs on the Bun build that compiled it and only matches the sources it was compiled from, so its file name carries the Junctio version, the Bun version and revision, and a hash of the gateway and workspace sources, their `package.json`, `tsconfig.json` and `bunfig.toml`, and `bun.lock`. After a Bun upgrade, a `git pull` or a local edit to any of them the gateway finds no program for what is on disk, warns and runs on JIT until you build again. Dependencies are matched through `bun.lock` only, so build again after changing files in `node_modules` by hand. Programs of earlier builds stay in the directory and can be deleted once no gateway runs from them.
+
 ## Approvals
 
 Clients that ask before a tool runs see `execute`, not the individual tools the code calls. Approving `execute` once approves whatever the code does. Its annotations are derived from the catalog: `readOnlyHint` only when every tool behind the endpoint is read-only, `destructiveHint` as soon as one tool might be destructive. A client that auto-approves read-only tools will therefore auto-approve `execute` only on an endpoint where nothing can write.

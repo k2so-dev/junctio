@@ -17,6 +17,13 @@ describe("config", () => {
     expect(config.baseUrl).toBeNull();
   });
 
+  test("runs on jit unless aot is asked for", () => {
+    expect(loadConfig({ JUNCTIO_SECRET: "a".repeat(32) }).aot).toBe("off");
+    expect(loadConfig({ JUNCTIO_SECRET: "a".repeat(32), JUNCTIO_AOT: "sandbox" }).aot).toBe("sandbox");
+    expect(loadConfig({ JUNCTIO_SECRET: "a".repeat(32), JUNCTIO_AOT: "all" }).aot).toBe("all");
+    expect(() => loadConfig({ JUNCTIO_SECRET: "a".repeat(32), JUNCTIO_AOT: "gateway" })).toThrow(/JUNCTIO_AOT/);
+  });
+
   test("strips trailing slash from base url", () => {
     const config = loadConfig({ JUNCTIO_SECRET: "a".repeat(32), JUNCTIO_BASE_URL: "https://mcp.example.com/" });
     expect(config.baseUrl).toBe("https://mcp.example.com");

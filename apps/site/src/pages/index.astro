@@ -273,6 +273,11 @@ const jsonLd = {
       A multi-arch image on GHCR, a compose file, and guides for Caddy, Dokploy, Coolify and Portainer. Read
       the security notes before exposing it to anyone but yourself.
     </p>
+    <p class="mx-auto mt-3 max-w-xl text-muted-foreground">
+      Short on memory? <code class="font-mono text-foreground">JUNCTIO_AOT=all</code> runs the gateway{" "}
+      <a href="/docs/tool-modes/#compiled-runtime" class="font-medium text-foreground hover:underline">compiled ahead of time</a>:
+      it starts in about 100 ms and idles at about 50 MiB.
+    </p>
     <div class="mt-8 flex flex-wrap justify-center gap-3">
       <a href="/docs/" class="inline-flex h-10 items-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:opacity-90">
         Read the docs

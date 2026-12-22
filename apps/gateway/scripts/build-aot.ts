@@ -1,6 +1,10 @@
-import { renameSync, rmSync } from "node:fs";
+import { mkdtempSync, renameSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { APP_DIR, type AotPrograms, aotPrograms } from "../src/aot.ts";
+import { buildCatalog } from "../src/compact/catalog.ts";
+import { Sandbox } from "../src/compact/sandbox.ts";
+import { VERSION } from "../src/version.ts";
 
 const GATEWAY_DIR = join(import.meta.dir, "..");
 
@@ -47,7 +51,65 @@ export async function buildGatewayProgram(outfile: string = programs().gateway):
   await compile(join(GATEWAY_DIR, "src", "cli", "index.ts"), [join("src", "db", "migrations")], outfile);
 }
 
+export async function checkSandboxProgram(program: string): Promise<void> {
+  const sandbox = new Sandbox({ program });
+  const outcome = await sandbox.run({
+    mode: "execute",
+    code: "async () => 6 * 7",
+    catalog: buildCatalog([], [])
+  });
+  sandbox.close();
+  if (!outcome.ok || outcome.value !== 42) {
+    throw new Error(`the compiled sandbox does not run: ${JSON.stringify(outcome)}`);
+  }
+}
+
+async function freePort(): Promise<number> {
+  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response() });
+  const { port } = server;
+  await server.stop(true);
+  if (port === undefined) throw new Error("no free port");
+  return port;
+}
+
+export async function checkGatewayProgram(program: string): Promise<void> {
+  const dataDir = mkdtempSync(join(tmpdir(), "junctio-aot-check-"));
+  const port = await freePort();
+  const gateway = Bun.spawn([process.execPath, "--aot-program-file", program, "serve"], {
+    cwd: GATEWAY_DIR,
+    env: {
+      PATH: Bun.env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
+      HOME: Bun.env.HOME ?? "/tmp",
+      DO_NOT_TRACK: "1",
+      JUNCTIO_SECRET: crypto.randomUUID() + crypto.randomUUID(),
+      JUNCTIO_DATA_DIR: dataDir,
+      HOST: "127.0.0.1",
+      PORT: String(port),
+      LOG_LEVEL: "warn"
+    },
+    stdout: "pipe",
+    stderr: "pipe"
+  });
+  const output = Promise.all([new Response(gateway.stdout).text(), new Response(gateway.stderr).text()]);
+  let health: { runtime?: string; version?: string } | null = null;
+  const deadline = Date.now() + 10_000;
+  while (health === null && gateway.exitCode === null && gateway.signalCode === null && Date.now() < deadline) {
+    health = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1000) })
+      .then((response) => response.json() as Promise<{ runtime?: string; version?: string }>)
+      .catch(() => null);
+    if (health === null) await Bun.sleep(25);
+  }
+  gateway.kill("SIGKILL");
+  await gateway.exited;
+  rmSync(dataDir, { recursive: true, force: true });
+  if (health?.runtime !== "aot" || health.version !== VERSION) {
+    throw new Error(`the compiled gateway does not run: ${JSON.stringify(health)}\n${(await output).join("")}`);
+  }
+}
+
 if (import.meta.main) {
   await Promise.all([buildSandboxProgram(), buildGatewayProgram()]);
-  console.log(`aot programs written to ${programs().gateway} and ${programs().sandbox}`);
+  const { gateway, sandbox } = programs();
+  await Promise.all([checkSandboxProgram(sandbox), checkGatewayProgram(gateway)]);
+  console.log(`aot programs written to ${gateway} and ${sandbox}, both run`);
 }

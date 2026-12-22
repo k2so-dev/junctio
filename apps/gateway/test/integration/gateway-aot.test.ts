@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CallToolResult } from "@modelcontextprotocol/client";
-import { buildGatewayProgram } from "../../scripts/build-aot.ts";
+import { buildGatewayProgram, checkGatewayProgram, checkSandboxProgram } from "../../scripts/build-aot.ts";
 import {
   APP_DIR,
   aotPrograms,
@@ -199,6 +199,19 @@ async function startCompiled(dataDir: string): Promise<Running> {
   await stop();
   throw new Error(`the compiled gateway did not come up:\n${await output()}`);
 }
+
+describe("the check after a build", () => {
+  test("passes a working gateway", async () => {
+    await checkGatewayProgram(program);
+  });
+
+  test("fails programs that do not run", async () => {
+    const broken = join(dir, "broken.aot");
+    writeFileSync(broken, "not a program");
+    await expect(checkGatewayProgram(broken)).rejects.toThrow("the compiled gateway does not run");
+    await expect(checkSandboxProgram(broken)).rejects.toThrow("the compiled sandbox does not run");
+  });
+});
 
 describe("the compiled gateway", () => {
   test("prints its version", () => {

@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-22
+
 ### Added
 
 - **`JUNCTIO_AOT` runs parts of the gateway as programs compiled ahead of time: `sandbox` makes `search` and `execute` up to three times faster at half the memory per run, `all` also halves the gateway's own startup time and memory.** On a 200-tool catalog an `execute` run drops from about 33 ms to 11 ms, on 2,000 tools from 68 ms to 39 ms; with `all` the gateway starts in about 100 ms instead of 200 ms and idles at about 48 MiB instead of 74 MiB. The default stays `off`, Bun's JIT, while the compiler is new; `/health` reports `runtime` for the gateway and `sandbox` for the sandbox. An existing `compose.yml` needs the line `JUNCTIO_AOT: ${JUNCTIO_AOT:-off}` under `environment` before the variable reaches the container. See [Tool modes](docs/tool-modes.md#compiled-runtime).
@@ -173,7 +175,8 @@ First public release.
 
 - The plaintext `servers.env` column and its backfill. Server environments have been stored encrypted for several releases.
 
-[Unreleased]: https://github.com/k2so-dev/junctio/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/k2so-dev/junctio/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/k2so-dev/junctio/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/k2so-dev/junctio/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/k2so-dev/junctio/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/k2so-dev/junctio/compare/v0.3.1...v0.3.2

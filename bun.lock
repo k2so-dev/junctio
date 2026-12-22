@@ -11,7 +11,7 @@
     },
     "apps/gateway": {
       "name": "@junctio/gateway",
-      "version": "0.3.4",
+      "version": "0.3.5",
       "bin": {
         "junctio": "./src/cli/index.ts",
       },

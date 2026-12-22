@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- **`JUNCTIO_AOT` runs parts of the gateway as programs compiled ahead of time: `sandbox` makes `search` and `execute` up to three times faster at half the memory per run, `all` also halves the gateway's own startup time and memory.** On a 200-tool catalog an `execute` run drops from about 33 ms to 11 ms, on 2,000 tools from 68 ms to 39 ms; with `all` the gateway starts in about 100 ms instead of 200 ms and idles at about 48 MiB instead of 74 MiB. The default stays `off`, Bun's JIT, while the compiler is new; `/health` reports `runtime` for the gateway and `sandbox` for the sandbox. See [Tool modes](docs/tool-modes.md#compiled-runtime).
+- **`JUNCTIO_AOT` runs parts of the gateway as programs compiled ahead of time: `sandbox` makes `search` and `execute` up to three times faster at half the memory per run, `all` also halves the gateway's own startup time and memory.** On a 200-tool catalog an `execute` run drops from about 33 ms to 11 ms, on 2,000 tools from 68 ms to 39 ms; with `all` the gateway starts in about 100 ms instead of 200 ms and idles at about 48 MiB instead of 74 MiB. The default stays `off`, Bun's JIT, while the compiler is new; `/health` reports `runtime` for the gateway and `sandbox` for the sandbox. An existing `compose.yml` needs the line `JUNCTIO_AOT: ${JUNCTIO_AOT:-off}` under `environment` before the variable reaches the container. See [Tool modes](docs/tool-modes.md#compiled-runtime).
 
 ### Changed
 

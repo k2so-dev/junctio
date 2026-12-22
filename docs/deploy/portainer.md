@@ -17,6 +17,7 @@ services:
       JUNCTIO_BASE_URL: ${JUNCTIO_BASE_URL:-}
       JUNCTIO_TRUST_PROXY: ${JUNCTIO_TRUST_PROXY:-false}
       JUNCTIO_ADMIN_TOKEN: ${JUNCTIO_ADMIN_TOKEN:-}
+      JUNCTIO_AOT: ${JUNCTIO_AOT:-off}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
       - junctio-data:/data

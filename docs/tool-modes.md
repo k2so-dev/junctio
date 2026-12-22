@@ -191,7 +191,9 @@ Every run loads the catalog afresh, so its size sets the floor of a run's time: 
 - `sandbox` compiles the child process that runs search and execute code. On a 200-tool catalog an `execute` run takes about 11 ms instead of 33 ms; on 2,000 tools 39 ms instead of 68 ms, and a `search` 78 ms instead of 113 ms. A run peaks at about 34 MiB instead of 60 MiB.
 - `all` compiles the gateway as well. It starts in about 100 ms instead of 200 ms, idles at about 48 MiB instead of 74 MiB and stays near 62 MiB instead of 123 MiB under load; a tool call takes as long as before.
 
-The image ships both programs and runs on JIT unless the variable is set, because the compiler is new. `/health` and the `starting junctio` log line report `runtime` for the gateway and `sandbox` for the sandbox, each `"jit"` or `"aot"`.
+The image ships both programs and runs on JIT unless the variable is set, because the compiler is new. To switch, set `JUNCTIO_AOT=all` in `.env` and recreate the container with `docker compose up -d`; `off` brings JIT back the same way. A `compose.yml` from 0.3.4 or earlier does not pass the variable on, so add `JUNCTIO_AOT: ${JUNCTIO_AOT:-off}` under `environment` first.
+
+`/health` and the `starting junctio` log line report `runtime` for the gateway and `sandbox` for the sandbox, each `"jit"` or `"aot"`.
 
 With `all`, the gateway starts as usual and then replaces its own process with the compiled program, keeping the process id, the environment and the working directory. It stays on JIT and logs a warning with the reason when there is no program for the running build, when it was started with `--watch` or `--hot`, or when the working directory is outside the install directory: the compiled gateway finds the sandbox and its own lockfile from the working directory, and the image always starts in `/app`. With `sandbox`, a missing program keeps the sandbox on JIT with a warning.
 
